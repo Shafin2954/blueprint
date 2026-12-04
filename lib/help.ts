@@ -235,10 +235,16 @@ export const HELP: HelpEntry[] = [
 
   // ── Tools ──
   {
-    id: "dump", group: "Tools", title: "Thought dump",
-    summary: "Empty your head, one line per card. Shortcut: D.",
-    body: "Type or paste a list; bullets and numbers are stripped. Each line becomes a thought card in clear space. Then look at Possible connections in the Big picture tab.",
-    keywords: "brain dump list capture",
+    id: "write", group: "Tools", title: "Write it out",
+    summary: "Type it like notes; it becomes cards and links. Shortcut: D.",
+    body: "The easiest way in. Write one thought per line and indent a line under what it's about (bullets count as indenting). You don't pick types — a few plain words sort it: “because …” is a reason for the line above, “but …” a reason against, “so …” a conclusion from it, a line ending in “?” is a question (lines under a question are its answers), “why: …” is a cause, “todo: …” or “[ ] …” a step. “goal:”, “problem:”, “root:”, “fix:”, “risk:”, “idea:”, “fact:”, “claim:” and “assume:” name the card outright, and “(80%)” at the end says how sure. “@C-01” on its own line stands for a card already on the sheet, so lines under it attach to it. The preview shows what every line becomes; tap a type to change it. Nothing is added until you press Add (one undo step). Your draft is kept per sheet if you close the panel.",
+    keywords: "write notes outline text dump brain dump capture type sentences because but indent markdown list",
+  },
+  {
+    id: "guide", group: "Tools", title: "Think it through",
+    summary: "Plain questions, one at a time; the answers become cards.",
+    body: "From Start (or ⋯ More): pick what you're doing — make a decision, find out why something goes wrong, plan something, check if something is true, or just empty your head — and answer a few questions. The answers are written out as notes in Write it out, so you see exactly what they become before adding them.",
+    keywords: "guide wizard questions interview walk me through help me think start beginner",
   },
   {
     id: "combine", group: "Tools", title: "Gather & combine",

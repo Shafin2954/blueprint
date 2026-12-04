@@ -115,52 +115,6 @@ export function Generator({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function Dump({ onClose }: { onClose: () => void }) {
-  const [text, setText] = useState("");
-  const dump = usePlan((s) => s.dump);
-  const lines = text.split("\n").filter((l) => l.trim());
-  return (
-    <Shell title="Thought dump" onClose={onClose}>
-      <div className="p-4">
-        <p className="mb-2 text-[12px] leading-relaxed text-[var(--ink-dim)]">
-          Empty your head. One thought per line, in any order, half-formed is fine. Each line becomes a card; the{" "}
-          <b>Big picture</b> tab will point out which ones seem to belong together.
-        </p>
-        <textarea
-          aria-label="Thoughts, one per line"
-          autoFocus
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          rows={9}
-          placeholder={"I keep thinking about tools for students\nEverything I think of already exists\nMaybe the gap is trust, not features\nI like drawing diagrams more than writing"}
-          className="bp-input text-[13px] leading-relaxed"
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && lines.length) {
-              const c = viewCenter();
-              dump(lines, c.x - 200, c.y - 120);
-              onClose();
-            }
-          }}
-        />
-        <div className="mt-2 flex items-center gap-2">
-          <span className="bp-mono text-[10px] text-[var(--ink-faint)]">{lines.length} thought{lines.length === 1 ? "" : "s"} · ⌘/Ctrl+Enter</span>
-          <button
-            disabled={!lines.length}
-            onClick={() => {
-              const c = viewCenter();
-              dump(lines, c.x - 200, c.y - 120);
-              onClose();
-            }}
-            className="bp-btn bp-btn-primary ml-auto"
-          >
-            Drop on sheet
-          </button>
-        </div>
-      </div>
-    </Shell>
-  );
-}
-
 function ShareLink() {
   const [url, setUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

@@ -126,7 +126,7 @@ const ZERO: Record<Kind, number> = {
   text: 0,
 };
 
-function makeNode(
+export function makeNode(
   counters: Record<Kind, number>,
   kind: Kind,
   x: number,

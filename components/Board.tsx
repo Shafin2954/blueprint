@@ -540,8 +540,8 @@ export default function Board() {
       {list.length === 0 && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center px-6">
           <p className="bp-mono max-w-sm text-center text-xs uppercase leading-relaxed tracking-[0.16em] text-[var(--ink-dim)]">
-            <span className="max-md:hidden">Blank sheet. Add a card from the toolbar, type into the bar below, or press Start for examples.</span>
-            <span className="md:hidden">Blank sheet. Tap + Add for a card, or ⋯ More → Start for examples.</span>
+            <span className="max-md:hidden">Blank sheet. Press Write and type what’s on your mind — or Start to be walked through it with questions.</span>
+            <span className="md:hidden">Blank sheet. Tap Write and type what’s on your mind, or ⋯ More → Start for guided questions.</span>
           </p>
         </div>
       )}

@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { parseNotes } from "../notes";
+
+const shape = (text: string, o = {}, ex = {}) =>
+  parseNotes(text, o, ex).map((i) => [i.kind, i.title, i.parent, i.rel ?? "", i.dir ?? "", i.confidence ?? ""]);
+
+describe("notes → cards", () => {
+  it("reads a decision from plain indented sentences", () => {
+    const text = [
+      "Should I move to Berlin?",
+      "  Move (70%)",
+      "    because rent is cheaper",
+      "    but deposits are huge",
+      "  Stay",
+      "    because my friends are here",
+      "  ? can I work remotely",
+      "todo: ask my boss on Monday",
+    ].join("\n");
+    expect(shape(text)).toEqual([
+      ["question", "Should I move to Berlin?", null, "", "", ""],
+      ["claim", "Move", 0, "supports", "up", 70],
+      ["evidence", "Rent is cheaper", 1, "supports", "up", ""],
+      ["evidence", "Deposits are huge", 1, "contradicts", "up", ""],
+      ["claim", "Stay", 0, "supports", "up", ""],
+      ["evidence", "My friends are here", 4, "supports", "up", ""],
+      ["question", "Can I work remotely?", 0, "feeds", "up", ""],
+      ["step", "Ask my boss on Monday", null, "", "", ""],
+    ]);
+  });
+
+  it("reads a chain of whys and a plan", () => {
+    const text = ["problem: late for work", "  because I leave late", "    why: mornings are slow", "      root: scrolling in bed", "        fix: phone charges outside", "          [ ] buy a charger"].join("\n");
+    expect(shape(text).map((r) => [r[0], r[2], r[3]])).toEqual([
+      ["problem", null, ""],
+      ["cause", 0, "feeds"],
+      ["cause", 1, "feeds"],
+      ["root", 2, "feeds"],
+      ["fix", 3, "feeds"],
+      ["step", 4, "feeds"],
+    ]);
+    const plan = shape("goal: run 5k\n  because I want energy\n  but my knee hurts\n  - buy shoes\n  - [x] sign up");
+    expect(plan.map((r) => [r[0], r[3]])).toEqual([["goal", ""], ["thought", "supports"], ["risk", "feeds"], ["step", "feeds"], ["step", "feeds"]]);
+    expect(parseNotes("goal: x\n  [x] done thing")[1].status).toBe("done");
+  });
+
+  it("treats bullets as nesting, 'so' as a conclusion, and anchors existing cards", () => {
+    expect(shape("Prices rose\n- so people buy less").map((r) => [r[0], r[2], r[4]])).toEqual([["thought", null, ""], ["conclusion", 0, "down"]]);
+    const a = parseNotes("@C-01\n  because new data", {}, { "C-01": "claim" });
+    expect(a[0]).toMatchObject({ anchor: "C-01", kind: "claim" });
+    expect(a[1]).toMatchObject({ kind: "evidence", parent: 0, rel: "supports" });
+  });
+
+  it("lets the preview override a guessed kind", () => {
+    const items = parseNotes("Should I?\n  Maybe later", { "Maybe later": "conclusion" });
+    expect(items[1]).toMatchObject({ kind: "conclusion", explicit: true });
+  });
+});

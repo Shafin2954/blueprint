@@ -23,7 +23,9 @@ import { CommandBar } from "./CommandBar";
 import Board from "./Board";
 import Inspector from "./Inspector";
 import { Symbol } from "./NodeCard";
-import { Dump, EdgePanel, FramePanel, Generator, Share } from "./Panels";
+import { EdgePanel, FramePanel, Generator, Share } from "./Panels";
+import { Write } from "./Write";
+import { Guide } from "./Guide";
 import { Help } from "./Help";
 import { Outline } from "./Outline";
 import { Start, Tour, openForTour } from "./Start";
@@ -112,7 +114,7 @@ function TitleBlock({ onSheets }: { onSheets: () => void }) {
   );
 }
 
-type Overlay = "gen" | "dump" | "share" | "help" | "start" | "sheets" | "find" | "outline" | null;
+type Overlay = "gen" | "write" | "guide" | "share" | "help" | "start" | "sheets" | "find" | "outline" | null;
 
 function Toolbar({ open }: { open: (o: Overlay) => void }) {
   const { canUndo, canRedo } = useHistory();
@@ -167,12 +169,16 @@ function Toolbar({ open }: { open: (o: Overlay) => void }) {
       <button onClick={undo} disabled={!canUndo} className="bp-tool px-2 disabled:opacity-30" title="Undo (Ctrl/⌘+Z)" aria-label="Undo">↶</button>
       <button onClick={redo} disabled={!canRedo} className="bp-tool px-2 disabled:opacity-30" title="Redo (Ctrl/⌘+Shift+Z)" aria-label="Redo">↷</button>
       <span className="mx-1 h-5 w-px bg-[var(--line)] max-md:hidden" />
+      {/* The easy way in: write it like notes (or answer questions from there / Start). */}
+      <button onClick={() => open("write")} className="bp-btn bp-btn-primary" title="Write it out like notes; it becomes cards (D)">
+        Write
+      </button>
       {/* Phones: one labelled "+ Add" menu instead of a row of bare icons. */}
       <span className="md:hidden">
         <PopMenu
           id="bp-add"
           label={<span className="text-[13px]">+ Add</span>}
-          buttonClass="bp-btn bp-btn-primary"
+          buttonClass="bp-btn"
           title="Add a card"
           items={KINDS.map((k) => ({
             label: KIND_META[k].label,
@@ -214,7 +220,7 @@ function Toolbar({ open }: { open: (o: Overlay) => void }) {
       {/* Phones: the sheet as a readable list (it has its own filter, so it stands in for Find). */}
       <button onClick={() => open("outline")} className="bp-btn md:!hidden" title="The sheet as a list">List</button>
       <button onClick={() => open("start")} className="bp-btn max-md:!hidden" title="Examples, a guided tour, and templates">Start</button>
-      <button onClick={() => open("share")} className="bp-btn bp-btn-primary" title="Share a read-only link, or export Markdown for an AI consistency check">
+      <button onClick={() => open("share")} className="bp-btn bp-btn-primary max-md:!hidden" title="Share a read-only link, or export Markdown for an AI consistency check">
         Share
       </button>
       <button onClick={() => open("sheets")} className="bp-btn max-md:!hidden" title="Your sheets: new, open, rename, duplicate, delete">Sheets</button>
@@ -234,12 +240,14 @@ function Toolbar({ open }: { open: (o: Overlay) => void }) {
           ...(window.innerWidth < 768
             ? [
                 { label: "Find a card", run: () => open("find") },
+                { label: "Share", run: () => open("share") },
                 { label: "Start: examples, tour, templates", run: () => open("start") },
                 { label: "Sheets", run: () => open("sheets") },
                 { label: "Help", hint: "?", run: () => open("help") },
               ]
             : []),
-          { label: "Dump thoughts", hint: "D", run: () => open("dump") },
+          { label: "Write it out (notes → cards)", hint: "D", run: () => open("write") },
+          { label: "Think it through (questions)", hint: "", run: () => open("guide") },
           { label: "Generate ideas", hint: "G", run: () => open("gen") },
           { label: "Frame cards", hint: "F", run: frameNow },
           { label: "Outline (the sheet as a list)", hint: "O", run: () => open("outline") },
@@ -727,7 +735,7 @@ export default function Planner() {
         toggle("help");
       } else if (e.key.toLowerCase() === "d") {
         e.preventDefault();
-        toggle("dump");
+        toggle("write");
       }
     };
     window.addEventListener("keydown", onKey);
@@ -759,7 +767,10 @@ export default function Planner() {
           {/* On phones, panels become full-width sheets instead of squeezing between columns. */}
           <div data-overlay className="flex flex-1 justify-center max-md:pointer-events-none max-md:fixed max-md:inset-x-2 max-md:top-16 max-md:bottom-2 max-md:z-20 max-md:items-start">
             {overlay.kind === "gen" && <Generator key={overlay.n} onClose={close} />}
-            {overlay.kind === "dump" && <Dump key={overlay.n} onClose={close} />}
+            {overlay.kind === "write" && <Write key={overlay.n} onClose={close} initial={overlay.q} />}
+            {overlay.kind === "guide" && (
+              <Guide key={overlay.n} onClose={close} onDone={(notes) => setOverlay((o) => ({ kind: "write", n: o.n + 1, q: notes }))} />
+            )}
             {overlay.kind === "share" && <Share key={overlay.n} onClose={close} />}
             {overlay.kind === "help" && <Help key={overlay.n} initialQuery={overlay.q} onClose={close} />}
             {overlay.kind === "find" && <Find key={overlay.n} onClose={close} />}
@@ -776,7 +787,8 @@ export default function Planner() {
                   close();
                   setTour(st);
                 }}
-                onDump={() => setOverlay((o) => ({ kind: "dump", n: o.n + 1 }))}
+                onWrite={() => setOverlay((o) => ({ kind: "write", n: o.n + 1 }))}
+                onGuide={() => setOverlay((o) => ({ kind: "guide", n: o.n + 1 }))}
               />
             )}
             {!overlay.kind && tour?.tour && <Tour key={tour.id} steps={tour.tour} onEnd={() => setTour(null)} />}

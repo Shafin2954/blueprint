@@ -16,9 +16,23 @@ A place for your own brain to play: no AI inside, no network calls, nothing preb
 
 ## What it does
 
+**Write first, sort later.** Press **Write** and type the way you think — one thought per line, indented under what it's about:
+
+```
+Should I move to Berlin?
+  Move (60%)
+    because rent is cheaper
+    but deposits are huge
+  Stay
+    because my friends are here
+  ? can I keep my job remotely
+```
+
+Plain words do the sorting — *because* is a reason for, *but* a reason against, *so* a conclusion, *?* a question (lines under a question are its answers), *why:* a cause, *todo:* a step, *(80%)* how sure — and a live preview shows what each line becomes before anything is added. Or press **Start → Think it through** and answer a few plain questions (make a decision, find out why something goes wrong, plan, check if something is true); your answers become the notes.
+
 **Type instead of click (desktop).** Press **/** and type into the command bar: `/evidence Rent is cheaper, conf: 70, from: Zillow, for: C-01`, `/claim Move, answers: Q-01`, `/step Book a week there, after: last, status: doing`, `/link E-01 C-02 contradicts`. A preview shows what Enter will do; cards are placed by what they link to.
 
-**Think loosely.** Press **D** and dump whatever's on your mind, one line per card. Double-click the paper for a single thought.
+**Think loosely.** Lines with no markers become plain thoughts — Write (or **D**) doubles as a brain dump. Double-click the paper for a single thought.
 
 **Collect what you've found.** *Evidence* cards hold what you found or observed. Attach a picture (button, paste, or drop it on the paper) or a source link. Dropping a link onto the paper makes an evidence card for it.
 

@@ -372,7 +372,7 @@ function PictureTab({ flagCount }: { flagCount: number }) {
       <section className="px-2">
         <div className="bp-label mb-1">Possible connections</div>
         {sugg.length === 0 ? (
-          <p className="text-[11px] text-[var(--ink-faint)]">None spotted. Dump more thoughts and they&apos;ll start finding each other.</p>
+          <p className="text-[11px] text-[var(--ink-faint)]">None spotted. Write out more thoughts and they&apos;ll start finding each other.</p>
         ) : (
           <ul className="space-y-1.5">
             {sugg.map((s) => {

@@ -92,11 +92,13 @@ function Item({ st, onPick, onTour }: { st: Starter; onPick: () => void; onTour?
 export function Start({
   onClose,
   onTour,
-  onDump,
+  onWrite,
+  onGuide,
 }: {
   onClose: () => void;
   onTour: (st: Starter) => void;
-  onDump: () => void;
+  onWrite: () => void;
+  onGuide: () => void;
 }) {
   const examples = STARTERS.filter((s) => s.type === "example");
   const templates = STARTERS.filter((s) => s.type === "template");
@@ -117,6 +119,24 @@ export function Start({
           A sheet for thinking things through: collect what you know, say what you think and how sure you are, link it up,
           and let the board point out where it doesn&apos;t hold together. New here? Take the two-minute tour.
         </p>
+
+        <section>
+          <div className="bp-label mb-2">Start from what&apos;s in your head</div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <button onClick={onGuide} className="rounded-sm border border-[var(--milestone)] px-3 py-3 text-left hover:bg-[var(--hover)]">
+              <span className="block text-[14px] font-medium text-[var(--ink)]">Think it through</span>
+              <span className="mt-0.5 block text-[11px] leading-relaxed text-[var(--ink-dim)]">
+                Answer a few plain questions — deciding, finding out why something goes wrong, planning. The cards make themselves.
+              </span>
+            </button>
+            <button onClick={onWrite} className="rounded-sm border border-[var(--line)] px-3 py-3 text-left hover:border-[var(--ink-dim)] hover:bg-[var(--hover)]">
+              <span className="block text-[14px] font-medium text-[var(--ink)]">Write it out</span>
+              <span className="mt-0.5 block text-[11px] leading-relaxed text-[var(--ink-dim)]">
+                Type it like notes, indenting what belongs together. Words like “because” and “but” sort it for you.
+              </span>
+            </button>
+          </div>
+        </section>
 
         <section>
           <div className="bp-label mb-2">Explore an example</div>
@@ -141,7 +161,6 @@ export function Start({
         </section>
 
         <section className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-4">
-          <button onClick={onDump} className="bp-btn">Empty my head first (D)</button>
           <button onClick={onClose} className="bp-btn">Blank sheet</button>
           <span className="text-[11px] text-[var(--ink-faint)]">Press ? any time for help on anything.</span>
         </section>

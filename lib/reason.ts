@@ -112,6 +112,7 @@ export function defaultRel(from: Kind, to: Kind): "feeds" | "supports" {
   // Cause and effect: a cause causes a problem (or a deeper cause); a fix fixes it.
   if ((from === "cause" || from === "root" || from === "fix") && (to === "problem" || to === "cause" || to === "root")) return "feeds";
   if (from === "fix" || to === "fix") return "feeds";
+  if (from === "risk") return "feeds"; // a risk threatens what it points at; it isn't a reason for it
   const plan = (k: Kind) => k === "step" || k === "milestone" || k === "goal";
   if (plan(from) && plan(to)) return "feeds";
   if (from === "step" || from === "milestone") return "feeds";
