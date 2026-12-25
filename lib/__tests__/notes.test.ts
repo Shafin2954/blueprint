@@ -50,6 +50,24 @@ describe("notes → cards", () => {
     expect(a[1]).toMatchObject({ kind: "evidence", parent: 0, rel: "supports" });
   });
 
+  it("reads a problem, its causes and fixes with no marker words", () => {
+    const text = ["I keep missing deadlines", "  I start too late", "    my phone distracts me", "      block my phone after 9", "  maybe the meetings", "  I could plan on Sunday"].join("\n");
+    expect(shape(text).map((r) => [r[0], r[2], r[3]])).toEqual([
+      ["problem", null, ""], ["cause", 0, "feeds"], ["cause", 1, "feeds"], ["fix", 2, "feeds"], ["cause", 0, "feeds"], ["fix", 0, "feeds"],
+    ]);
+    // Nothing under it: a loose line stays a thought.
+    expect(shape("I keep missing deadlines\nbuy milk").map((r) => r[0])).toEqual(["thought", "thought"]);
+    expect(shape("problem: tired\n  because I put work first")[1][0]).toBe("cause");
+  });
+
+  it("doesn't mistake when, who or how much for a reason or conclusion", () => {
+    for (const t of ["Since Monday the site is down", "As a user I want dark mode", "So many meetings", "So far it works", "Yet another tool"])
+      expect(shape(t)).toEqual([["thought", t, null, "", "", ""]]);
+    expect(shape("Move\n  since rent is cheaper\n  as my friends live there").slice(1).map((r) => [r[0], r[1]])).toEqual([
+      ["evidence", "Rent is cheaper"], ["evidence", "My friends live there"],
+    ]);
+  });
+
   it("lets the preview override a guessed kind", () => {
     const items = parseNotes("Should I?\n  Maybe later", { "Maybe later": "conclusion" });
     expect(items[1]).toMatchObject({ kind: "conclusion", explicit: true });

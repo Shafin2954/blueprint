@@ -169,8 +169,29 @@ export const KIND_GROUPS: Kind[][] = [
 
 export const KINDS: Kind[] = KIND_GROUPS.flat();
 
+/** What the everyday kinds are in plain words, for picking one without knowing the terms. */
+export const PLAIN: Partial<Record<Kind, string>> = {
+  thought: "Not sure yet",
+  question: "Something I'm asking",
+  problem: "Something's wrong",
+  cause: "Why it happens",
+  evidence: "Something I know",
+  claim: "Something I think",
+  step: "Something I could do",
+  fix: "Something I could do",
+};
+
 /** The few kinds shown by default; the rest are one tap away. */
-export const CORE_KINDS = new Set<Kind>(["thought", "question", "evidence", "claim", "conclusion", "step"]);
+export const CORE_KINDS = new Set<Kind>(["thought", "question", "problem", "cause", "evidence", "claim", "step"]);
+
+/**
+ * The kinds to offer first, then the finer ones. "Something I could do" is a fix when the
+ * card is about a problem or its cause, and a step otherwise.
+ */
+export function kindChoices(aboutProblem: boolean): { plain: Kind[]; finer: Kind[] } {
+  const plain = [...CORE_KINDS].map((k) => (k === "step" && aboutProblem ? "fix" : k));
+  return { plain, finer: KINDS.filter((k) => !plain.includes(k)) };
+}
 
 /** Kinds that carry a "how sure am I" value. */
 export const BELIEF_KINDS = new Set<Kind>(["evidence", "claim", "conclusion", "assumption", "cause", "root"]);

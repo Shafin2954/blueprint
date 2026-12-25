@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { usePlan } from "@/lib/store";
 import { NOTE_WORDS, parseNotes, type NoteItem } from "@/lib/notes";
 import { applyNotes } from "@/lib/applyNotes";
-import { KIND_META, KINDS, type Kind } from "@/lib/types";
+import { CAUSAL, KIND_META, type Kind } from "@/lib/types";
+import { KindOptions } from "./KindOptions";
 import { Symbol } from "./NodeCard";
 
 const draftKey = (sheet: string) => `blueprint-write-draft:${sheet}`;
@@ -114,17 +115,19 @@ export function Write({ onClose, initial }: { onClose: () => void; initial?: str
           </span>
         ) : (
           <>
-            <label className={`bp-${it.kind} relative inline-flex shrink-0 items-center gap-1 rounded-sm border border-[var(--line)] px-1 py-0.5`}>
+            <label className={`bp-${it.kind} relative inline-flex shrink-0 items-center gap-1 rounded-sm border border-[var(--line)] px-1 py-0.5 focus-within:border-[var(--ink)]`}>
               <span className="bp-accent"><Symbol kind={it.kind} size={11} /></span>
+              <span aria-hidden className={`bp-mono text-[10px] uppercase tracking-[0.08em] ${it.explicit ? "text-[var(--ink)]" : "text-[var(--ink-dim)]"}`}>
+                {KIND_META[it.kind].label}
+              </span>
+              {/* Invisible on top of the label, so the chip stays as short as the type's name. */}
               <select
                 aria-label={`Type of “${it.title}”`}
                 value={it.kind}
                 onChange={(e) => setOverrides((o) => ({ ...o, [raw]: e.target.value as Kind }))}
-                className={`bp-mono cursor-pointer appearance-none bg-transparent pr-0.5 text-[10px] uppercase tracking-[0.08em] outline-none ${it.explicit ? "text-[var(--ink)]" : "text-[var(--ink-dim)]"}`}
+                className="absolute inset-0 w-full cursor-pointer opacity-0"
               >
-                {KINDS.map((k) => (
-                  <option key={k} value={k}>{KIND_META[k].label}</option>
-                ))}
+                <KindOptions aboutProblem={it.parent !== null && CAUSAL.has(items[it.parent].kind)} />
               </select>
             </label>
             <span className="min-w-0 truncate text-[12px] text-[var(--ink)]">{it.title}</span>

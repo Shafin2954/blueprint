@@ -3,7 +3,7 @@
  * supports or contradicts another adds its own confidence to that side, scaled
  * by the link's strength (weak ×0.5, normal ×1, strong ×1.5).
  */
-import { BELIEF_KINDS, DEFAULT_CONFIDENCE, STRENGTH, type Edge, type Kind, type PlanNode } from "./types";
+import { BELIEF_KINDS, DEFAULT_CONFIDENCE, STRENGTH, type Edge, type Kind, type PlanNode, type Rel } from "./types";
 
 type Nodes = Record<string, PlanNode>;
 type Edges = Record<string, Edge>;
@@ -118,6 +118,20 @@ export function defaultRel(from: Kind, to: Kind): "feeds" | "supports" {
   if (from === "step" || from === "milestone") return "feeds";
   if (to === "step" || to === "milestone") return "feeds";
   return "supports";
+}
+
+/** What a link between these kinds normally means. A question is no reason for anything, so it only leads to things. */
+export const naturalRel = (from: Kind, to: Kind): "feeds" | "supports" => (from === "question" ? "feeds" : defaultRel(from, to));
+
+/**
+ * What a link should mean after one of its cards changed kind. Links that had the usual
+ * meaning for their old kinds get the usual meaning for the new ones; a contradiction, or
+ * a meaning the user picked against the default, stays as it is.
+ */
+export function relAfterRetype(rel: Rel | undefined, was: [Kind, Kind], now: [Kind, Kind]): Rel {
+  const cur = rel ?? "feeds";
+  if (cur === "contradicts") return cur;
+  return cur === naturalRel(...was) || cur === defaultRel(...was) ? naturalRel(...now) : cur;
 }
 
 // ── Shared cache: every card on screen asks for its balance on every store change. ──

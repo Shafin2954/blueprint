@@ -28,7 +28,7 @@ Should I move to Berlin?
   ? can I keep my job remotely
 ```
 
-Plain words do the sorting — *because* is a reason for, *but* a reason against, *so* a conclusion, *?* a question (lines under a question are its answers), *why:* a cause, *todo:* a step, *(80%)* how sure — and a live preview shows what each line becomes before anything is added. Or press **Start → Think it through** and answer a few plain questions (make a decision, find out why something goes wrong, plan, check if something is true); your answers become the notes.
+Plain words do the sorting — *because* is a reason for, *but* a reason against, *so* a conclusion, *?* a question (lines under a question are its answers), *why:* a cause, *todo:* a step, *(80%)* how sure. A line like *I keep missing deadlines* with lines under it is read as a problem and its causes (or fixes, for lines like *block my phone after 9*). You never need to know the type names: tap a type and pick from plain words (*Something's wrong*, *Why it happens*, *Something I could do*…). It all happens with a live preview that shows what each line becomes before anything is added. Or press **Start → Think it through** and answer a few plain questions (make a decision, find out why something goes wrong, plan, check if something is true); your answers become the notes.
 
 **Type instead of click (desktop).** Press **/** and type into the command bar: `/evidence Rent is cheaper, conf: 70, from: Zillow, for: C-01`, `/claim Move, answers: Q-01`, `/step Book a week there, after: last, status: doing`, `/link E-01 C-02 contradicts`. A preview shows what Enter will do; cards are placed by what they link to.
 

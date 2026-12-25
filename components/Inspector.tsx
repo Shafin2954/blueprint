@@ -6,7 +6,8 @@ import { saveImage, isUrl } from "@/lib/image";
 import { useImageSrc } from "@/lib/images";
 import { deleteWithUndo } from "@/lib/history";
 import { usePlan, useReadOnly } from "@/lib/store";
-import { BELIEF_KINDS, DEFAULT_CONFIDENCE, KIND_META, KINDS, REL_META, TEXT_SIZE, TEXT_W, relVerb, type Kind, type Status } from "@/lib/types";
+import { BELIEF_KINDS, CAUSAL, DEFAULT_CONFIDENCE, KIND_META, REL_META, TEXT_SIZE, TEXT_W, relVerb, type Kind, type Status } from "@/lib/types";
+import { KindOptions } from "./KindOptions";
 import { Symbol } from "./NodeCard";
 
 export default function Inspector({ id, onGenerate }: { id: string; onGenerate: () => void }) {
@@ -158,11 +159,9 @@ export default function Inspector({ id, onGenerate }: { id: string; onGenerate: 
           aria-label="Card type"
           value={node.kind}
           onChange={(e) => updateNode(id, { kind: e.target.value as Kind })}
-          className="bp-input ml-auto w-auto py-1 text-[12px]"
+          className="bp-input ml-auto w-auto min-w-0 py-1 text-[12px]"
         >
-          {KINDS.filter((k) => k !== "text").map((k) => (
-            <option key={k} value={k}>{KIND_META[k].label}</option>
-          ))}
+          <KindOptions noText aboutProblem={links.feeds.some(({ n }) => n && CAUSAL.has(n.kind))} />
         </select>
       </div>
       <p className="mt-2 text-[11px] text-[var(--ink-faint)]">{KIND_META[node.kind].hint}</p>

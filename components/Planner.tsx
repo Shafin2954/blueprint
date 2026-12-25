@@ -4,7 +4,7 @@ import { installApp, isInstalled, keepData, startInstall } from "@/lib/install";
 import { NODE_W } from "@/lib/types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePlan, useReadOnly } from "@/lib/store";
-import { CORE_KINDS, KIND_META, KINDS, type Kind } from "@/lib/types";
+import { CORE_KINDS, KIND_META, KINDS, PLAIN, type Kind } from "@/lib/types";
 import { checkpoint, deleteWithUndo, redo, startHistory, toast, toastUndo, undo, useHistory } from "@/lib/history";
 import { tidy } from "@/lib/layout";
 import { installGhostGuard } from "@/lib/ghost";
@@ -180,20 +180,20 @@ function Toolbar({ open }: { open: (o: Overlay) => void }) {
           label={<span className="text-[13px]">+ Add</span>}
           buttonClass="bp-btn"
           title="Add a card"
-          items={KINDS.map((k) => ({
+          items={[...CORE_KINDS, ...KINDS.filter((k) => !CORE_KINDS.has(k))].map((k) => ({
             label: KIND_META[k].label,
-            desc: KIND_META[k].hint,
+            desc: CORE_KINDS.has(k) ? PLAIN[k] : KIND_META[k].hint,
             icon: <span className={`bp-${k} bp-accent`}><Symbol kind={k} /></span>,
             run: () => usePlan.getState().addCardNear(k),
           }))}
         />
       </span>
       <span className="hidden items-center md:flex">
-        {KINDS.filter((k) => CORE_KINDS.has(k)).map((k: Kind) => (
+        {[...CORE_KINDS].map((k: Kind) => (
           <button
             key={k}
             onClick={() => usePlan.getState().addCardNear(k)}
-            title={`Add ${KIND_META[k].label} — ${KIND_META[k].hint}`}
+            title={`${PLAIN[k]}: add ${KIND_META[k].label.toLowerCase()} — ${KIND_META[k].hint}`}
             className={`bp-${k} bp-tool px-2`}
             aria-label={`Add ${KIND_META[k].label}`}
           >
@@ -205,7 +205,7 @@ function Toolbar({ open }: { open: (o: Overlay) => void }) {
         <PopMenu
           id="bp-more-kinds"
           label={<span className="bp-mono text-[10px] uppercase tracking-[0.1em]">+ more cards</span>}
-          title="Spark, assumption, goal, milestone, risk, snippet"
+          title="Conclusion, goal, risk, fix and the other, more exact kinds"
           items={KINDS.filter((k) => !CORE_KINDS.has(k)).map((k) => ({
             label: KIND_META[k].label,
             hint: "",
