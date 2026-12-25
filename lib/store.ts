@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { decompose, split, type Draft } from "./generate";
 import { wouldCycle } from "./graph";
-import { defaultRel } from "./reason";
+import { defaultRel, relAfterRetype } from "./reason";
 import { fitAround } from "./frames";
 import { estimateHeight, findFreeSpot } from "./layout";
 import { BELIEF_KINDS, DEFAULT_CONFIDENCE, KIND_META, type Edge, type Frame, type Kind, type PlanNode, type Rel, type Status, type Strength, type View, STAGE } from "./types";
@@ -239,13 +239,22 @@ export const usePlan = create<PlanState>()(
           if (!n) return s;
           let next = { ...n, ...patch };
           let counters = s.counters;
+          let edges = s.edges;
           if (patch.kind && patch.kind !== n.kind) {
+            // Its links follow: "supports" on a thought becomes "causes" once it's a cause.
+            for (const e of Object.values(s.edges)) {
+              const other = s.nodes[e.from === id ? e.to : e.from]?.kind;
+              if ((e.from !== id && e.to !== id) || !other) continue;
+              const ends = (k: Kind): [Kind, Kind] => (e.from === id ? [k, other] : [other, k]);
+              const rel = relAfterRetype(e.rel, ends(n.kind), ends(patch.kind));
+              if (rel !== (e.rel ?? "feeds")) edges = { ...edges, [e.id]: { ...e, rel } };
+            }
             const c = (s.counters[patch.kind] ?? 0) + 1;
             counters = { ...s.counters, [patch.kind]: c };
             next = { ...next, ref: `${KIND_META[patch.kind].prefix}-${String(c).padStart(2, "0")}` };
             if (BELIEF_KINDS.has(patch.kind) && next.confidence === undefined) next.confidence = DEFAULT_CONFIDENCE[patch.kind];
           }
-          return { nodes: { ...s.nodes, [id]: next }, counters };
+          return { nodes: { ...s.nodes, [id]: next }, counters, edges };
         }),
 
       moveNode: (id, x, y) =>

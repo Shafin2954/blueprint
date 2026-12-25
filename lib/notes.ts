@@ -17,10 +17,12 @@
  * for an existing card, so lines under it attach to that card.
  *
  * With no marker, the card's kind follows from what it's under: under a question it's an
- * answer, under a claim a reason for it, under a problem a cause, under a goal a step.
+ * answer, under a claim a reason for it, under a problem a cause (or a fix, if it reads like
+ * something to do), under a goal a step. A top line that says something is going wrong, with
+ * lines under it, is a problem.
  */
-import { defaultRel } from "./reason";
-import type { Kind, Rel, Status } from "./types";
+import { naturalRel } from "./reason";
+import { CAUSAL, type Kind, type Rel, type Status } from "./types";
 
 export interface NoteItem {
   /** 0-based line in the text. */
@@ -42,9 +44,16 @@ export interface NoteItem {
   explicit?: boolean;
 }
 
-type Mark = { kind?: Kind; how?: "for" | "against" | "so"; status?: Status; keep?: boolean };
+type Mark = { kind?: Kind; how?: "for" | "against" | "so"; status?: Status; keep?: boolean; hedge?: boolean };
 
-/** Leading markers, tried in order. `keep` leaves the words in the title ("I think…"). */
+/** "since Monday", "since 2019": when, not why. */
+const WHEN =
+  "(?:\\d|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:january|february|march|april|may|june|july|august|september|october|november|december)\\b|yesterday|today|last|then|when|early|late|childhood|(?:this|the) (?:morning|week|month|year|summer|winter|spring|autumn|fall|start|beginning)\\b)";
+
+/**
+ * Leading markers, tried in order. `keep` leaves the words in the title ("I think…");
+ * `hedge` means the words only say "not certain", so what it's under can decide the kind.
+ */
 const MARKERS: [RegExp, Mark][] = [
   [/^\[x\]\s*/i, { kind: "step", status: "done" }],
   [/^\[ ?\]\s*/, { kind: "step" }],
@@ -59,30 +68,41 @@ const MARKERS: [RegExp, Mark][] = [
   [/^(?:idea|spark)\s*:\s*/i, { kind: "spark" }],
   [/^(?:fact|evidence|clue|source)\s*:\s*/i, { kind: "evidence" }],
   [/^(?:claim|belief)\s*:\s*/i, { kind: "claim" }],
-  [/^(?:i think|i believe|maybe)\b/i, { kind: "claim", keep: true }],
+  [/^(?:i think|i believe|maybe)\b/i, { kind: "claim", keep: true, hedge: true }],
   [/^(?:assume|assuming|assumption)\s*:?\s*/i, { kind: "assumption" }],
   [/^(?:note|thought)\s*:\s*/i, { kind: "thought" }],
   [/^(?:snippet|code|quote)\s*:\s*/i, { kind: "snippet" }],
   [/^(?:text|heading|label)\s*:\s*/i, { kind: "text" }],
   [/^(?:conclusion)\s*:\s*/i, { kind: "conclusion" }],
-  [/^(?:because|since|as)\s+/i, { how: "for" }],
+  [/^because\s+/i, { how: "for" }],
+  [new RegExp(`^since\\s+(?!${WHEN})`, "i"), { how: "for" }],
+  [/^as\s+(?!(?:an?|soon|long|far|if|though|well|of|per|for|usual|much|many)\b)/i, { how: "for" }],
   [/^\+\s+/, { how: "for" }],
-  [/^(?:but|however|although|though|yet|except)\s*,?\s+/i, { how: "against" }],
-  [/^(?:so|therefore|thus|hence)\s*,?\s+/i, { how: "so" }],
+  [/^(?:but|however|although|though|yet(?!\s+(?:another|to)\b)|except)\s*,?\s+/i, { how: "against" }],
+  [/^(?:so(?!\s+(?:far|many|much|that|called)\b)|therefore|thus|hence)\s*,?\s+/i, { how: "so" }],
   [/^\?\s*/, { kind: "question" }],
 ];
 
 const REASONING = new Set<Kind>(["claim", "conclusion", "assumption"]);
 const PLANNING = new Set<Kind>(["goal", "milestone", "step", "fix", "risk"]);
 
+/** Reads like something to do: "block my phone after 9", "I could…", "let's…". */
+const ACTION =
+  /^(?:maybe\s+|i think\s+)?(?:(?:i|we)(?:'ll|’ll|\s+(?:could|should|can|will|need to|have to|must))\s|let['’]?s\s|try\s|stop\s+\w+ing\b|(?:ask|block|book|buy|cancel|compress|delete|email|hire|install|limit|reduce|remove|replace|schedule|uninstall)\s|(?:turn|switch)\s+(?:off|on|to)\s|set\s+(?:an?|up)\s|put\s)/i;
+
+/** Reads like something going wrong. Only trusted for a top line with lines under it. */
+const TROUBLE =
+  /\bkeeps?\s+\w+ing\b|\b(?:can['’]?t|cannot|won['’]?t|doesn['’]?t|isn['’]?t)\s+(?:\w+\s+)?(?:work|working|sleep|focus|finish|load|start|open|keep up)\b|\bnot working\b|\b(?:broken|crash(?:es|ed|ing)?|fail(?:s|ed|ing)|stuck|struggling|too (?:slow|late|many|much|expensive))\b|\b(?:is|are|gets?|feels?)\s+(?:so |really |very )?slow\b|\balways\s+(?:late|tired|behind|stressed|broke)\b|\b(?:dropped|fell|declined)\b/i;
+
 /** What an unmarked line under `parent` most likely is, and how it links. */
-function guess(parent: Kind | null, how: Mark["how"]): { kind: Kind; rel?: Rel; dir?: "up" | "down" } {
+function guess(parent: Kind | null, how: Mark["how"], words: string, hasLines: boolean): { kind: Kind; rel?: Rel; dir?: "up" | "down" } {
   if (how === "so") return { kind: "conclusion", rel: "supports", dir: "down" };
-  if (!parent) return { kind: how ? "evidence" : "thought" };
+  if (!parent) return { kind: how ? "evidence" : hasLines && TROUBLE.test(words) ? "problem" : "thought" };
   if (how === "against") {
     if (parent === "goal" || parent === "milestone") return { kind: "risk", rel: "feeds", dir: "up" };
     return { kind: "evidence", rel: "contradicts", dir: "up" };
   }
+  if (how !== "for" && CAUSAL.has(parent) && ACTION.test(words)) return { kind: "fix", rel: "feeds", dir: "up" };
   if (parent === "problem" || parent === "cause") return { kind: "cause", rel: "feeds", dir: "up" };
   if (how === "for") {
     if (parent === "goal" || parent === "milestone") return { kind: "thought", rel: "supports", dir: "up" }; // why it matters
@@ -97,6 +117,17 @@ function guess(parent: Kind | null, how: Mark["how"]): { kind: Kind; rel?: Rel; 
 const ANCHOR_RE = /^@\s*([a-z]{1,2}-\d{1,3})\s*:?\s*$/i;
 const CONF_RE = /\s*\(?\b(\d{1,3})\s*%\s*(?:sure)?\)?\s*$/i;
 
+/** A line's depth and words, or null if there's nothing on it. */
+function readLine(raw: string): { raw: string; indent: number; body: string } | null {
+  const expanded = raw.replace(/\t/g, "  ");
+  const indent = expanded.length - expanded.trimStart().length;
+  const body = expanded.trim();
+  // Bullets count as indentation: "- x" under "x" reads as nested in most note apps.
+  const bullet = body.match(/^(?:[-*•‣]|\d+[.)])\s+/);
+  const words = bullet ? body.slice(bullet[0].length) : body;
+  return words ? { raw, indent: indent + (bullet ? 1 : 0), body: words } : null;
+}
+
 /**
  * Parse notes into items. `overrides` (line text → kind) are the kinds the user picked in
  * the preview; `existing` maps refs of cards on the sheet to their kinds, for "@C-01".
@@ -104,18 +135,12 @@ const CONF_RE = /\s*\(?\b(\d{1,3})\s*%\s*(?:sure)?\)?\s*$/i;
 export function parseNotes(text: string, overrides: Record<string, Kind> = {}, existing: Record<string, Kind> = {}): NoteItem[] {
   const items: NoteItem[] = [];
   const stack: { indent: number; item: number }[] = [];
-  text.split("\n").forEach((raw, line) => {
-    if (!raw.trim()) return;
-    const expanded = raw.replace(/\t/g, "  ");
-    let indent = expanded.length - expanded.trimStart().length;
-    let body = expanded.trim();
-    // Bullets count as indentation: "- x" under "x" reads as nested in most note apps.
-    const bullet = body.match(/^(?:[-*•‣]|\d+[.)])\s+/);
-    if (bullet) {
-      body = body.slice(bullet[0].length);
-      indent += 1;
-    }
-    if (!body) return;
+  const rows = text.split("\n").map(readLine);
+  rows.forEach((row, line) => {
+    if (!row) return;
+    const { raw, indent } = row;
+    let body = row.body;
+    const hasLines = (rows.slice(line + 1).find((r) => r)?.indent ?? 0) > indent;
     while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
     const parent = stack.length ? stack[stack.length - 1].item : null;
     const parentKind = parent === null ? null : items[parent].kind;
@@ -132,7 +157,8 @@ export function parseNotes(text: string, overrides: Record<string, Kind> = {}, e
     for (const [re, m] of MARKERS) {
       const hit = body.match(re);
       if (!hit) continue;
-      mark = m;
+      // "maybe the new page" under a problem is a possible cause, not a separate claim.
+      mark = m.hedge && parentKind && CAUSAL.has(parentKind) ? {} : m;
       if (!m.keep) body = body.slice(hit[0].length);
       break;
     }
@@ -149,7 +175,7 @@ export function parseNotes(text: string, overrides: Record<string, Kind> = {}, e
     if ((mark.kind === "question" || question) && !title.endsWith("?")) title += "?";
     title = title[0].toUpperCase() + title.slice(1);
 
-    const g = guess(parentKind, mark.how);
+    const g = guess(parentKind, mark.how, title, hasLines);
     const marked = mark.kind ?? (question ? "question" : undefined);
     const picked = overrides[raw.trim()];
     const kind: Kind = picked ?? marked ?? g.kind;
@@ -159,7 +185,7 @@ export function parseNotes(text: string, overrides: Record<string, Kind> = {}, e
       // Named outright: link it the natural way for the two kinds.
       if (mark.how === "against") [rel, dir] = ["contradicts", "up"];
       else if (mark.how === "so") [rel, dir] = ["supports", "down"];
-      else [rel, dir] = [kind === "question" ? "feeds" : defaultRel(kind, parentKind), "up"];
+      else [rel, dir] = [naturalRel(kind, parentKind), "up"];
     }
     if (kind === "text" || parentKind === "text") rel = dir = undefined;
     if (!parentKind) rel = dir = undefined;
@@ -188,6 +214,8 @@ export const NOTE_WORDS: [string, string][] = [
   ["so …", "a conclusion from it"],
   ["… ?", "a question (under a question: an answer)"],
   ["why: …", "a cause of it"],
+  ["I keep …  is broken", "with lines under it: a problem and its causes"],
+  ["I could …  let's …", "under a problem or cause: a fix"],
   ["todo: …  or  [ ] …", "a step towards it"],
   ["(80%)", "how sure you are"],
   ["goal: problem: root: fix: risk: idea: fact: claim: assume:", "name the card outright"],
