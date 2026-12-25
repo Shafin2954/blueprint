@@ -2,9 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePlan } from "@/lib/store";
-import { NOTE_WORDS, parseNotes, type NoteItem } from "@/lib/notes";
+import { NOTE_WORDS, parseNotes } from "@/lib/notes";
 import { applyNotes } from "@/lib/applyNotes";
-import { CAUSAL, KIND_META, type Kind } from "@/lib/types";
+import { applySort, recall, remember, type Remembered, type SortedItem } from "@/lib/aiSort";
+import { sortNotes, useHasKey } from "@/lib/ai";
+import { AiSetup } from "./AiSetup";
+import { CAUSAL, KIND_META, STRENGTH, type Kind } from "@/lib/types";
 import { KindOptions } from "./KindOptions";
 import { Symbol } from "./NodeCard";
 
@@ -52,8 +55,35 @@ export function Write({ onClose, initial }: { onClose: () => void; initial?: str
   }, [text, sheetId]);
 
   const existing = useMemo(() => Object.fromEntries(Object.values(nodes).map((n) => [n.ref.toUpperCase(), n.kind])), [nodes]);
-  const items = useMemo(() => parseNotes(text, overrides, existing), [text, overrides, existing]);
-  const lines = text.split("\n");
+  const lines = useMemo(() => text.split("\n"), [text]);
+  // What the AI suggested for each line (by its words, so editing one line keeps the rest).
+  const [sorted, setSorted] = useState<Remembered | null>(null);
+  const parsed = useMemo(() => parseNotes(text, overrides, existing), [text, overrides, existing]);
+  const items: SortedItem[] = useMemo(
+    () => (sorted ? applySort(parsed, recall(sorted, parsed.map((it) => lines[it.line].trim()))) : parsed),
+    [parsed, sorted, lines],
+  );
+  const hasKey = useHasKey();
+  const [setup, setSetup] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const asking = useRef<AbortController | null>(null);
+  useEffect(() => () => asking.current?.abort(), []);
+
+  const sort = async () => {
+    const sent = parsed.map((it) => lines[it.line].trim());
+    const ctl = new AbortController();
+    asking.current = ctl;
+    setBusy(true);
+    setError("");
+    try {
+      setSorted(remember(await sortNotes(parsed, text, ctl.signal), sent));
+    } catch (e) {
+      if (!ctl.signal.aborted) setError((e as Error).message);
+    } finally {
+      if (!ctl.signal.aborted) setBusy(false);
+    }
+  };
   const newCards = items.filter((i) => !i.anchor).length;
   const links = items.filter((i) => i.rel && i.parent !== null).length;
 
@@ -62,6 +92,7 @@ export function Write({ onClose, initial }: { onClose: () => void; initial?: str
     applyNotes(items);
     setText("");
     setOverrides({});
+    setSorted(null);
     onClose();
   };
 
@@ -101,11 +132,11 @@ export function Write({ onClose, initial }: { onClose: () => void; initial?: str
     }
   };
 
-  const row = (it: NoteItem, i: number) => {
+  const row = (it: SortedItem, i: number) => {
     const glyph = it.rel && it.dir ? GLYPH[`${it.rel}-${it.dir}`] : undefined;
     const raw = lines[it.line].trim();
     return (
-      <li key={i} className="flex items-center gap-1.5 py-0.5" style={{ paddingLeft: it.depth * 14 }}>
+      <li key={i} className="flex flex-wrap items-center gap-x-1.5 py-0.5" style={{ paddingLeft: it.depth * 14 }}>
         <span className={`bp-mono w-3 shrink-0 text-center text-[12px] ${glyph?.cls ?? ""}`} title={glyph?.say}>
           {glyph?.g ?? ""}
         </span>
@@ -130,9 +161,11 @@ export function Write({ onClose, initial }: { onClose: () => void; initial?: str
                 <KindOptions aboutProblem={it.parent !== null && CAUSAL.has(items[it.parent].kind)} />
               </select>
             </label>
-            <span className="min-w-0 truncate text-[12px] text-[var(--ink)]">{it.title}</span>
+            <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--ink)]" title={it.title}>{it.title}</span>
+            {it.strength && <span className="bp-mono shrink-0 text-[10px] text-[var(--spark)]">{STRENGTH[it.strength].label.toLowerCase()}</span>}
             {it.confidence !== undefined && <span className="bp-mono shrink-0 text-[10px] text-[var(--ink-faint)]">{it.confidence}%</span>}
             {it.status === "done" && <span className="bp-mono shrink-0 text-[10px] text-[var(--ok)]">done</span>}
+            {it.why && <span className="basis-full pl-[18px] text-[10px] leading-tight text-[var(--ink-faint)]">AI: {it.why}</span>}
           </>
         )}
       </li>
@@ -181,7 +214,23 @@ export function Write({ onClose, initial }: { onClose: () => void; initial?: str
 
         {items.length > 0 && (
           <div className="mt-3 border-t border-[var(--line)] pt-2">
-            <div className="bp-label mb-1">What it becomes</div>
+            <div className="mb-1 flex flex-wrap items-center gap-2">
+              <span className="bp-label">What it becomes</span>
+              <span className="ml-auto flex gap-1">
+                {sorted && <button onClick={() => setSorted(null)} className="bp-tool px-2 py-0.5 text-[11px]">Undo AI sort</button>}
+                <button
+                  disabled={busy || !newCards}
+                  onClick={() => (hasKey ? void sort() : setSetup((v) => !v))}
+                  aria-expanded={hasKey ? undefined : setup}
+                  className="bp-btn px-2 py-0.5 text-[11px] disabled:opacity-40"
+                  title="Suggest a type and links for each line, with your own OpenRouter key. Sends only these notes; your words are never changed."
+                >
+                  {busy ? "Sorting…" : sorted ? "Sort again" : "Sort this for me (AI)"}
+                </button>
+              </span>
+            </div>
+            {setup && !hasKey && <AiSetup sends="the notes in this box" onDone={() => { setSetup(false); void sort(); }} />}
+            {error && <p role="alert" className="mb-1 text-[11px] text-[var(--warn)]">{error} {hasKey && <AiSetup.Forget />}</p>}
             <ul aria-label="Preview">{items.map(row)}</ul>
           </div>
         )}

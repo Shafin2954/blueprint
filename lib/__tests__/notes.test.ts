@@ -68,6 +68,17 @@ describe("notes → cards", () => {
     ]);
   });
 
+  it("reads how much a reason matters, in either order with how sure", () => {
+    const items = parseNotes("Move\n  but I'd never see my kids!! (90%)\n  because sun (80%) !\n  because coffee (a little)\n  because it was free\nFinally!");
+    expect(items.map((i) => [i.title, i.strength, i.confidence])).toEqual([
+      ["Move", undefined, undefined], ["I'd never see my kids", "decisive", 90], ["Sun", "strong", 80], ["Coffee", "weak", undefined], ["It was free", undefined, undefined], ["Finally!", undefined, undefined],
+    ]);
+  });
+
+  it("knows a question without its question mark", () => {
+    expect(shape("should I learn Rust or Go")[0].slice(0, 2)).toEqual(["question", "Should I learn Rust or Go?"]);
+  });
+
   it("lets the preview override a guessed kind", () => {
     const items = parseNotes("Should I?\n  Maybe later", { "Maybe later": "conclusion" });
     expect(items[1]).toMatchObject({ kind: "conclusion", explicit: true });

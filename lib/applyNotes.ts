@@ -29,11 +29,11 @@ export function applyNotes(items: NoteItem[]): { cards: number; links: number } 
   if (!Object.keys(fresh).length) return { cards: 0, links: 0 };
 
   // 2. Lay the new block out on its own (as Tidy would), then place it.
-  const pairs: [string, string, NonNullable<NoteItem["rel"]>][] = [];
+  const pairs: [string, string, NonNullable<NoteItem["rel"]>, NoteItem["strength"]][] = [];
   items.forEach((it, i) => {
     if (it.parent === null || !it.rel || !ids[i] || !ids[it.parent]) return;
     const [from, to] = it.dir === "down" ? [ids[it.parent]!, ids[i]!] : [ids[i]!, ids[it.parent]!];
-    pairs.push([from, to, it.rel]);
+    pairs.push([from, to, it.rel, it.strength]);
   });
   const local: Record<string, Edge> = {};
   pairs.forEach(([from, to, rel], i) => {
@@ -70,7 +70,12 @@ export function applyNotes(items: NoteItem[]): { cards: number; links: number } 
 
   // 3. The links (connect refuses loops and duplicates).
   let links = 0;
-  for (const [from, to, rel] of pairs) if (usePlan.getState().connect(from, to, rel)) links++;
+  for (const [from, to, rel, strength] of pairs) {
+    const st = usePlan.getState();
+    if (!st.connect(from, to, rel)) continue;
+    links++;
+    if (strength) st.setStrength(usePlan.getState().lastEdge!, strength);
+  }
   checkpoint();
 
   const cards = Object.keys(fresh).length;

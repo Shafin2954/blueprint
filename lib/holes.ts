@@ -5,6 +5,7 @@
  * Everything here is structural: it looks at how cards are connected and how sure
  * you said you are, never at what the words mean. It's a mirror, not a judge.
  */
+import { isDecision, rankAnswers, reasonsOf } from "./decide";
 import { downstream, upstream } from "./graph";
 import { balance, isThin, weight } from "./reason";
 import type { Edge, PlanNode } from "./types";
@@ -22,7 +23,8 @@ export type FixAction =
   | { type: "split"; id: string }
   | { type: "promote"; id: string }
   | { type: "add-into"; id: string; kind: "cause" | "fix" | "step" | "evidence"; rel: "feeds" | "supports" }
-  | { type: "make-root"; id: string };
+  | { type: "make-root"; id: string }
+  | { type: "weigh" };
 
 export interface Flag {
   /** Stable key so a dismissal survives edits elsewhere on the board. */
@@ -441,8 +443,39 @@ export function findHoles(allNodes: Nodes, edges: Edges): Flag[] {
     }
   }
 
+  // Decisions: being sure of a reason isn't the same as it mattering.
+  for (const q of list) {
+    if (!isDecision(q)) continue;
+    const options = rankAnswers(q, nodes, edges);
+    const reasons = options.flatMap((o) => reasonsOf(o.a.id, nodes, edges));
+    if (reasons.length >= 3 && reasons.every((r) => (r.edge.strength ?? "normal") === "normal")) {
+      flags.push({
+        key: `same-weight:${q.id}`,
+        severity: "gap",
+        title: "Everything counts the same",
+        detail: `All ${reasons.length} reasons in ${name(q)} count equally, so three small pluses beat one big minus. Which would still matter to you in a year? Does any of them settle it on its own?`,
+        nodeIds: [q.id],
+        fix: { label: "Say what matters", action: { type: "weigh" } },
+      });
+    }
+    for (const o of options) {
+      if (!o.ruledOut.length || weight(o.a) < 60) continue;
+      flags.push({
+        key: `dealbreaker:${o.a.id}:${o.ruledOut.map((r) => r.id).join(",")}`,
+        severity: "hole",
+        title: "Leaning past a dealbreaker",
+        detail: `You're ${pct(o.a)} for ${name(o.a)}, but you said ${o.ruledOut.map(name).join(" and ")} decides against it. Is it really a dealbreaker — or is this off the table?`,
+        nodeIds: [o.a.id, ...o.ruledOut.map((r) => r.id)],
+      });
+    }
+  }
+
   // Unsourced evidence: one grouped note rather than a flag per card (it's advice, not an error).
-  const unsourced = list.filter((e) => e.kind === "evidence" && !e.link && !e.image && !e.body.trim() && !e.source?.trim());
+  // Reasons in a decision are often preferences ("nice office"), which need no source.
+  const preferences = new Set(
+    list.filter(isDecision).flatMap((q) => rankAnswers(q, nodes, edges).flatMap((o) => reasonsOf(o.a.id, nodes, edges).map((r) => r.node.id))),
+  );
+  const unsourced = list.filter((e) => !preferences.has(e.id) && e.kind === "evidence" && !e.link && !e.image && !e.body.trim() && !e.source?.trim());
   if (unsourced.length) {
     flags.push({
       key: `source:${unsourced.map((n) => n.id).sort().join(",")}`,
@@ -453,8 +486,12 @@ export function findHoles(allNodes: Nodes, edges: Edges): Flag[] {
     });
   }
 
+  // "Leaning past a dealbreaker" already says it better.
+  const leaning = new Set(flags.filter((f) => f.key.startsWith("dealbreaker:")).map((f) => f.nodeIds[0]));
+  const said = (f: Flag) => /^(belief|ignored):/.test(f.key) && leaning.has(f.nodeIds[0]);
+
   const order: Record<Severity, number> = { hole: 0, gap: 1, note: 2 };
-  return flags.sort((a, b) => order[a.severity] - order[b.severity]);
+  return flags.filter((f) => !said(f)).sort((a, b) => order[a.severity] - order[b.severity]);
 
   function isTested(id: string) {
     return ins(id).some((e) => nodes[e.from]?.kind === "step");

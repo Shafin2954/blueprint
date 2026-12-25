@@ -5,10 +5,12 @@ import { usePlan, useReadOnly } from "@/lib/store";
 import { nextMoves, progress } from "@/lib/graph";
 import { islands, pairKey, suggestLinks } from "@/lib/insight";
 import { useHoles } from "@/lib/useHoles";
+import { MATTERS, isDecision, isDue, rankAnswers, reasonsOf } from "@/lib/decide";
 import { evidenceMatrix } from "@/lib/holes";
-import { cachedBalance, isThin, weight, type Balance } from "@/lib/reason";
+import { isThin, weight, type Balance } from "@/lib/reason";
 import type { Flag, FixAction } from "@/lib/holes";
-import type { Kind, PlanNode } from "@/lib/types";
+import type { Kind, PlanNode, Strength } from "@/lib/types";
+import { Missing } from "./Missing";
 import { Symbol } from "./NodeCard";
 
 type Tab = "next" | "holes" | "picture";
@@ -38,6 +40,7 @@ export function runFix(a: FixAction) {
     case "split": return s.splitStep(a.id);
     case "promote": return s.promote(a.id);
     case "make-root": return s.updateNode(a.id, { kind: "root" });
+    case "weigh": return void window.dispatchEvent(new CustomEvent("blueprint-tab", { detail: "picture" }));
     case "add-into": {
       const t = s.nodes[a.id];
       const title = a.kind === "cause" ? `Why does ${t?.ref ?? "it"} happen?` : a.kind === "fix" ? "What would stop it" : a.kind === "evidence" ? "What shows it" : "First step";
@@ -63,8 +66,22 @@ function NextTab() {
     () => Object.values(nodes).filter((n) => n.kind === "goal").map((g) => ({ g, p: progress(g.id, nodes, edges) })),
     [nodes, edges],
   );
+  const due = Object.values(nodes).filter((n) => isDue(n.decision));
   return (
     <>
+      {due.length > 0 && (
+        <ul aria-label="Decisions to look back on" className="mb-2 space-y-1">
+          {due.map((n) => (
+            <li key={n.id}>
+              <button onClick={() => focusOn(n.id)} className="w-full rounded-sm border border-[var(--spark)] px-2 py-1.5 text-left">
+                <span className="bp-mono block text-[9px] uppercase tracking-[0.14em] text-[var(--spark)]">Look back: how did it go?</span>
+                <span className="block text-[12px] text-[var(--ink)]">{n.title}</span>
+                <span className="block text-[11px] text-[var(--ink-dim)]">You chose “{n.decision!.pick}”, {n.decision!.sure}% sure</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {moves.length === 0 ? (
         <p className="px-2 pb-2 text-[12px] leading-relaxed text-[var(--ink-dim)]">
           No open steps. Pick a goal and hit <b>Decompose</b>, or drag from a card&apos;s right port onto empty paper.
@@ -119,11 +136,12 @@ function HolesTab({ flags }: { flags: Flag[] }) {
   const readOnly = useReadOnly();
   const nodes = usePlan((s) => s.nodes);
   const dismiss = usePlan((s) => s.dismiss);
+  const sheetId = usePlan((s) => s.sheetId);
   return (
     <>
       <p className="px-2 text-[11px] leading-relaxed text-[var(--ink-faint)]">
         These checks look at how your cards connect and how sure you said you are — not at what the words mean. For a
-        second opinion on meaning, use <b>Share with AI</b>.
+        second opinion on meaning, ask below.
       </p>
       {flags.length === 0 ? (
         <p className="px-2 py-3 text-[12px] leading-relaxed text-[var(--ink-dim)]">
@@ -170,6 +188,7 @@ function HolesTab({ flags }: { flags: Flag[] }) {
           ))}
         </ul>
       )}
+      {!readOnly && Object.keys(nodes).length >= 3 && <Missing key={sheetId} Ref={Ref} />}
     </>
   );
 }
@@ -189,8 +208,6 @@ function Meter({ score }: { score: number | null }) {
   );
 }
 
-const rank = (b: Balance) => (b.score === null ? 0 : 1);
-
 const reasonsText = (b: Balance) => {
   const n = b.pro.length + b.con.length;
   if (isThin(b)) return `${n} reason${n === 1 ? "" : "s"} · too little to judge`;
@@ -208,14 +225,7 @@ function Questions() {
     return Object.values(nodes)
       .filter((q) => q.kind === "question")
       .map((q) => {
-        const answers = Object.values(edges)
-          .filter((e) => e.to === q.id && e.rel !== "contradicts" && nodes[e.from])
-          .map((e) => nodes[e.from])
-          .filter((a) => a.kind === "claim" || a.kind === "conclusion")
-          .map((a) => ({ a, b: cachedBalance(a.id, nodes, edges) }))
-          // By net evidence (weight for minus against); answers with no evidence at all last.
-          .sort((x, y) => rank(y.b) - rank(x.b) || (y.b.forW - y.b.againstW) - (x.b.forW - x.b.againstW));
-        return { q, answers };
+        return { q, answers: rankAnswers(q, nodes, edges), decision: isDecision(q) };
       })
       .filter((x) => x.answers.length > 0);
   }, [nodes, edges]);
@@ -231,16 +241,17 @@ function Questions() {
   return (
     <ul className="space-y-3">
       <li className="text-[11px] leading-relaxed text-[var(--ink-faint)]">
-        Ranked by the evidence linked to each answer (green for, red against: the weight for minus the weight against) — not by how sure you said you are.
+        Ranked by what&apos;s linked to each answer (green for, red against), not by how sure you said you are. For a decision, say
+        how much each reason matters; one that <b>decides it</b> against an option puts that option last.
         With only one reason, or very little weight either way, it says “too little to judge” rather than a percentage.
       </li>
-      {qs.map(({ q, answers }) => (
+      {qs.map(({ q, answers, decision }) => (
         <li key={q.id}>
           <button onClick={() => focusOn(q.id)} className="block text-left text-[12px] font-medium text-[var(--ink)] hover:underline">
             {q.title}
           </button>
           <ul className="mt-1.5 space-y-1.5">
-            {answers.map(({ a, b }) => (
+            {answers.map(({ a, b, ruledOut }) => (
               <li key={a.id}>
                 <button onClick={() => focusOn(a.id)} className="w-full text-left">
                   <span className="flex items-baseline justify-between gap-2">
@@ -258,10 +269,43 @@ function Questions() {
                     </span>
                   </span>
                 </button>
+                {ruledOut.length > 0 && (
+                  <p className="mt-0.5 text-[10px] text-[var(--warn)]">Ruled out by “{ruledOut.map((r) => r.title).join("”, “")}”</p>
+                )}
+                {decision && <Weigh id={a.id} />}
               </li>
             ))}
           </ul>
           {answers.length >= 2 && <Matrix answers={answers.map((x) => x.a)} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Each reason for or against an option, and how much it matters. */
+function Weigh({ id }: { id: string }) {
+  const readOnly = useReadOnly();
+  const nodes = usePlan((s) => s.nodes);
+  const edges = usePlan((s) => s.edges);
+  const reasons = useMemo(() => reasonsOf(id, nodes, edges), [id, nodes, edges]);
+  if (!reasons.length) return null;
+  return (
+    <ul className="mb-2 mt-1 space-y-1 border-l border-[var(--line)] pl-2">
+      {reasons.map(({ edge, node, side }) => (
+        <li key={edge.id} className="flex items-center gap-1.5 text-[11px]">
+          <span className={side === "for" ? "text-[var(--sup)]" : "text-[var(--warn)]"} aria-label={side}>{side === "for" ? "+" : "−"}</span>
+          <button onClick={() => focusOn(node.id)} title={node.title} className="min-w-0 flex-1 truncate text-left text-[var(--ink-dim)] hover:text-[var(--ink)]">{node.title}</button>
+          <select
+            disabled={readOnly}
+            aria-label={`How much “${node.title}” matters`}
+            value={edge.strength ?? "normal"}
+            onChange={(e) => usePlan.getState().setStrength(edge.id, e.target.value as Strength)}
+            className="bp-input shrink-0 px-1 py-0 text-[10px]"
+            style={{ width: 88 }}
+          >
+            {(Object.keys(MATTERS) as Strength[]).map((k) => <option key={k} value={k}>{MATTERS[k]}</option>)}
+          </select>
         </li>
       ))}
     </ul>
@@ -402,7 +446,7 @@ export default function Sidebar() {
   const flags = useHoles();
   // Planning sheets open on Next; reasoning sheets on Plot holes, the most useful view there.
   const [tab, setTab] = useState<Tab>(() =>
-    Object.values(usePlan.getState().nodes).some((n) => n.kind === "step") ? "next" : "holes",
+    Object.values(usePlan.getState().nodes).some((n) => n.kind === "step" || isDue(n.decision)) ? "next" : "holes",
   );
   const [open, setOpenState] = useState(() => {
     if (window.innerWidth < 768) return false; // phones: start folded, the board needs the room
@@ -441,7 +485,9 @@ export default function Sidebar() {
     ["picture", "Big picture"],
   ];
 
+  const empty = usePlan((s) => Object.keys(s.nodes).length === 0);
   const linking = usePlan((s) => s.linking !== null);
+  if (empty) return null; // nothing to check or sum up yet
   if (linking && window.innerWidth < 768) return null; // phones: give the board all the room while choosing a target
 
   return (

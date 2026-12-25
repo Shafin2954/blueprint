@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist, type PersistStorage, type StorageValue } from "zustand/middleware";
 import { decompose, split, type Draft } from "./generate";
 import { wouldCycle } from "./graph";
 import { defaultRel, relAfterRetype } from "./reason";
@@ -55,7 +55,7 @@ interface PlanState {
   addInto: (kind: Kind, title: string, target: string, rel: Rel) => string | null;
   updateNode: (
     id: string,
-    patch: Partial<Pick<PlanNode, "title" | "body" | "kind" | "status" | "confidence" | "link" | "image" | "source" | "w" | "size" | "plain">>,
+    patch: Partial<Pick<PlanNode, "title" | "body" | "kind" | "status" | "confidence" | "link" | "image" | "source" | "w" | "size" | "plain" | "decision">>,
   ) => void;
   moveNode: (id: string, x: number, y: number) => void;
   /** Move many cards at once (one undo step). */
@@ -165,6 +165,57 @@ export function visibleArea(w: number, h: number, panelOpen: boolean) {
 }
 
 /** Set while applying another tab's saved changes (see sheets.ts), so they aren't written back. */
+const SAVE_MS = 300;
+type Saved = Pick<PlanState, "project" | "nodes" | "edges" | "frames" | "counters" | "view" | "dismissed" | "showAllKinds" | "sheetId" | "viewing">;
+let pending: { key: string; value: StorageValue<Saved> } | null = null;
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Write any change still waiting to be saved, now. False if the browser's storage is full. */
+export function flushSave(): boolean {
+  clearTimeout(saveTimer);
+  if (!pending) return true;
+  const { key, value } = pending;
+  pending = null;
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    // Usually the browser's storage quota, filled by attached images.
+    window.dispatchEvent(new CustomEvent("blueprint-storage-full"));
+    return false;
+  }
+}
+
+/**
+ * The open sheet, saved a moment after things settle rather than on every pixel of a drag.
+ * Leaving the page (or the app going to the background) saves at once.
+ */
+const settledStorage: PersistStorage<Saved> = {
+  getItem: (key) => {
+    flushSave();
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as StorageValue<Saved>) : null;
+  },
+  setItem: (key, value) => {
+    // It came from another tab's save: writing it back would echo between tabs, and
+    // anything of ours still waiting is older than it.
+    if (applyingRemote) {
+      clearTimeout(saveTimer);
+      pending = null;
+      return;
+    }
+    // The first change starts the clock; later ones ride along, so a long drag still saves.
+    if (!pending) saveTimer = setTimeout(flushSave, SAVE_MS);
+    pending = { key, value };
+  },
+  removeItem: (key) => localStorage.removeItem(key),
+};
+
+if (typeof window !== "undefined" && typeof document !== "undefined") {
+  window.addEventListener("pagehide", flushSave);
+  document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flushSave());
+}
+
 let applyingRemote = false;
 export function withoutSaving(fn: () => void) {
   applyingRemote = true;
@@ -611,19 +662,7 @@ export const usePlan = create<PlanState>()(
     }),
     {
       name: "blueprint-plan-v1",
-      storage: createJSONStorage(() => ({
-        getItem: (k) => localStorage.getItem(k),
-        setItem: (k, v) => {
-          if (applyingRemote) return; // it came from storage: writing it back would echo between tabs
-          try {
-            localStorage.setItem(k, v);
-          } catch {
-            // Usually the browser's storage quota, filled by attached images.
-            window.dispatchEvent(new CustomEvent("blueprint-storage-full"));
-          }
-        },
-        removeItem: (k) => localStorage.removeItem(k),
-      })),
+      storage: settledStorage,
       skipHydration: true,
       partialize: ({ project, nodes, edges, frames, counters, view, dismissed, showAllKinds, sheetId, viewing }) => ({
         project, nodes, edges, frames, counters, view, dismissed, showAllKinds, sheetId, viewing,

@@ -1,7 +1,7 @@
 /**
  * Weighing what you believe. Transparent arithmetic, no magic: every card that
  * supports or contradicts another adds its own confidence to that side, scaled
- * by the link's strength (weak ×0.5, normal ×1, strong ×1.5).
+ * by the link's strength (weak ×0.5, normal ×1, strong ×1.5, decisive ×3).
  */
 import { BELIEF_KINDS, DEFAULT_CONFIDENCE, STRENGTH, type Edge, type Kind, type PlanNode, type Rel } from "./types";
 

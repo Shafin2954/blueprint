@@ -21,6 +21,8 @@ interface Step {
   optional?: boolean;
   /** A choice between earlier answers instead of typing. */
   choose?: string[];
+  /** Tick any number of earlier answers. */
+  pick?: string[];
   /** Extra button that answers and moves on (e.g. "That's the root cause"). */
   extra?: { label: string; value: string };
 }
@@ -53,6 +55,11 @@ const SCRIPTS: Script[] = [
         if (!a[`con${i}`]) return { id: `con${i}`, ask: `Anything against ${quote(opts[i])}?`, many: true, optional: true, placeholder: "Longer commute" };
       }
       if (!a.unknown) return { id: "unknown", ask: "What would you need to find out before deciding?", many: true, optional: true, placeholder: "Can I work from home on Fridays?" };
+      // Being sure of a reason isn't the same as it mattering: ask, so three small pluses can't bury one big minus.
+      const cons = opts.flatMap((_, i) => many(a, `con${i}`));
+      const reasons = [...new Set([...opts.flatMap((_, i) => many(a, `pro${i}`)), ...cons])];
+      if (!a.big && reasons.length > 1) return { id: "big", ask: "Which of these will still matter to you in a year?", hint: "Tick the ones that matter a lot.", pick: reasons, optional: true };
+      if (!a.stop && cons.length) return { id: "stop", ask: "Is any of these a dealbreaker?", hint: "One that rules the option out, whatever else is good about it.", pick: [...new Set(cons)], optional: true };
       if (!a.lean && opts.length > 1) return { id: "lean", ask: "Which way are you leaning right now?", choose: [...opts, "Not sure yet"] };
       return null;
     },
@@ -60,11 +67,12 @@ const SCRIPTS: Script[] = [
       const opts = many(a, "opts");
       const lean = one(a, "lean");
       const out = [q(one(a, "q"))];
+      const mark = (r: string, con: boolean) => `${r.replace(/!+$/, "")}${con && many(a, "stop").includes(r) ? " !!" : many(a, "big").includes(r) ? " !" : ""}`;
       opts.forEach((o, i) => {
         const sure = lean && lean !== "Not sure yet" ? (lean === o ? " (65%)" : " (35%)") : "";
         out.push(`  ${o}${sure}`);
-        many(a, `pro${i}`).forEach((p) => out.push(`    because ${p}`));
-        many(a, `con${i}`).forEach((c) => out.push(`    but ${c}`));
+        many(a, `pro${i}`).forEach((p) => out.push(`    because ${mark(p, false)}`));
+        many(a, `con${i}`).forEach((c) => out.push(`    but ${mark(c, true)}`));
       });
       many(a, "unknown").forEach((u) => out.push(`  ? ${u}`));
       return out.join("\n");
@@ -209,6 +217,7 @@ export function Guide({ onClose, onDone }: { onClose: () => void; onDone: (notes
   const submit = () => {
     if (!step) return;
     const t = draft.trim();
+    if (step.pick) return commit(list);
     if (step.many) {
       if (t) {
         setList((l) => [...l, t]);
@@ -266,6 +275,17 @@ export function Guide({ onClose, onDone }: { onClose: () => void; onDone: (notes
                 <button key={c} type="button" onClick={() => commit([c])} className="bp-btn text-[12px]">{c}</button>
               ))}
             </div>
+          ) : step.pick ? (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {step.pick.map((c) => {
+                const on = list.includes(c);
+                return (
+                  <button key={c} type="button" aria-pressed={on} onClick={() => setList((l) => (on ? l.filter((x) => x !== c) : [...l, c]))} className={`bp-btn text-[12px] ${on ? "border-[var(--spark)] text-[var(--spark)]" : ""}`}>
+                    {on ? "✓ " : ""}{c}
+                  </button>
+                );
+              })}
+            </div>
           ) : (
             <>
               {list.length > 0 && (
@@ -303,7 +323,7 @@ export function Guide({ onClose, onDone }: { onClose: () => void; onDone: (notes
             )}
             {!step.choose && (
               <span className="ml-auto flex gap-2">
-                {step.optional && !draft.trim() && !list.length && (
+                {step.optional && !step.pick && !draft.trim() && !list.length && (
                   <button type="button" onClick={() => commit([])} className="bp-btn text-[12px]">Skip</button>
                 )}
                 {step.many ? (
@@ -317,7 +337,7 @@ export function Guide({ onClose, onDone }: { onClose: () => void; onDone: (notes
                   </>
                 ) : (
                   <button type="submit" disabled={!draft.trim() && !step.optional} className="bp-btn bp-btn-primary text-[12px] disabled:opacity-40">
-                    Next →
+                    {step.pick && !list.length ? "None of them →" : "Next →"}
                   </button>
                 )}
               </span>

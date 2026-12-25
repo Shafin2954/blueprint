@@ -4,18 +4,20 @@ import { installApp, isInstalled, keepData, startInstall } from "@/lib/install";
 import { NODE_W } from "@/lib/types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePlan, useReadOnly } from "@/lib/store";
-import { CORE_KINDS, KIND_META, KINDS, PLAIN, type Kind } from "@/lib/types";
+import { CORE_KINDS, KIND_META, KINDS, PLAIN } from "@/lib/types";
 import { checkpoint, deleteWithUndo, redo, startHistory, toast, toastUndo, undo, useHistory } from "@/lib/history";
 import { tidy } from "@/lib/layout";
 import { installGhostGuard } from "@/lib/ghost";
 import { membersOf } from "@/lib/frames";
+import { nextReview } from "@/lib/decide";
 import { sheetTitle } from "@/lib/naming";
 import { NEXT_KIND, describe as describeCard, nearestInDirection, nearestTo, type Dir } from "@/lib/keyboard";
 import { weight } from "@/lib/reason";
 import { BELIEF_KINDS } from "@/lib/types";
-import { enterViewer, exitViewer, internOpenSheet, keepSharedCopy, maintainImages, newSheet, startSheets } from "@/lib/sheets";
+import { allSheets, enterViewer, exitViewer, internOpenSheet, keepSharedCopy, maintainImages, newSheet, startSheets } from "@/lib/sheets";
 import { decodeSheet, shareCodeFromHash } from "@/lib/shareLink";
 import { embedImages } from "@/lib/images";
+import { backupSheets, download, nudgeBackup, restoreBackup } from "@/lib/backup";
 import { Sheets } from "./Sheets";
 import { PopMenu } from "./PopMenu";
 import { Find } from "./Find";
@@ -39,43 +41,6 @@ const fitToScreen = (minK = 0.5) => {
   s.select(null);
   s.fit(window.innerWidth, window.innerHeight, 0, 0, 0.25);
 };
-
-function Pipeline() {
-  const nodes = usePlan((s) => s.nodes);
-  const planning = Object.values(nodes).some((n) => n.kind === "goal" || n.kind === "milestone" || n.kind === "step");
-  const counts = useMemo(() => {
-    const c = { spark: 0, goal: 0, milestone: 0, step: 0, doing: 0, done: 0 };
-    for (const n of Object.values(nodes)) {
-      if (n.kind === "step") {
-        if (n.status === "done") c.done++;
-        else if (n.status === "doing") c.doing++;
-        else c.step++;
-      } else if (n.kind in c) c[n.kind as "spark"]++;
-    }
-    return c;
-  }, [nodes]);
-  const stages: [string, number][] = [
-    ["Sparks", counts.spark],
-    ["Goals", counts.goal],
-    ["Milestones", counts.milestone],
-    ["Queued", counts.step],
-    ["Doing", counts.doing],
-    ["Done", counts.done],
-  ];
-  if (!planning) return null; // a reasoning sheet doesn't need the planning pipeline
-  return (
-    <div className="bp-mono hidden items-center gap-1 text-[10px] uppercase tracking-[0.16em] lg:flex" aria-label="Pipeline">
-      {stages.map(([label, n], i) => (
-        <div key={label} className="flex items-center gap-1">
-          <span className={`rounded-sm border border-[var(--line)] px-2 py-1 ${n ? "text-[var(--ink)]" : "text-[var(--ink-faint)]"}`}>
-            {label} <b className="ml-1 font-semibold">{n}</b>
-          </span>
-          {i < stages.length - 1 && <span className="text-[var(--ink-faint)]">→</span>}
-        </div>
-      ))}
-    </div>
-  );
-}
 
 function TitleBlock({ onSheets }: { onSheets: () => void }) {
   const readOnly = useReadOnly();
@@ -125,12 +90,7 @@ function Toolbar({ open }: { open: (o: Overlay) => void }) {
     const { project, nodes, edges, frames, counters } = usePlan.getState();
     // Embed images so the file is a complete backup on its own.
     const full = await embedImages(nodes);
-    const blob = new Blob([JSON.stringify({ project, nodes: full, edges, frames, counters }, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${sheetTitle(project, nodes).replace(/[^\w-]+/g, "-").toLowerCase() || "plan"}.blueprint.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    download(`${sheetTitle(project, nodes).replace(/[^\w-]+/g, "-").toLowerCase() || "plan"}.blueprint.json`, { project, nodes: full, edges, frames, counters });
   };
 
   if (readOnly) {
@@ -173,53 +133,25 @@ function Toolbar({ open }: { open: (o: Overlay) => void }) {
       <button onClick={() => open("write")} className="bp-btn bp-btn-primary" title="Write it out like notes; it becomes cards (D)">
         Write
       </button>
-      {/* Phones: one labelled "+ Add" menu instead of a row of bare icons. */}
-      <span className="md:hidden">
-        <PopMenu
-          id="bp-add"
-          label={<span className="text-[13px]">+ Add</span>}
-          buttonClass="bp-btn"
-          title="Add a card"
-          items={[...CORE_KINDS, ...KINDS.filter((k) => !CORE_KINDS.has(k))].map((k) => ({
-            label: KIND_META[k].label,
-            desc: CORE_KINDS.has(k) ? PLAIN[k] : KIND_META[k].hint,
-            icon: <span className={`bp-${k} bp-accent`}><Symbol kind={k} /></span>,
-            run: () => usePlan.getState().addCardNear(k),
-          }))}
-        />
-      </span>
-      <span className="hidden items-center md:flex">
-        {[...CORE_KINDS].map((k: Kind) => (
-          <button
-            key={k}
-            onClick={() => usePlan.getState().addCardNear(k)}
-            title={`${PLAIN[k]}: add ${KIND_META[k].label.toLowerCase()} — ${KIND_META[k].hint}`}
-            className={`bp-${k} bp-tool px-2`}
-            aria-label={`Add ${KIND_META[k].label}`}
-          >
-            <span className="bp-accent"><Symbol kind={k} /></span>
-            <span className="hidden text-[12px] xl:inline">{KIND_META[k].label}</span>
-          </button>
-        ))}
-        {/* The other kinds, labelled, in a menu — instead of a row of unlabelled icons. */}
-        <PopMenu
-          id="bp-more-kinds"
-          label={<span className="bp-mono text-[10px] uppercase tracking-[0.1em]">+ more cards</span>}
-          title="Conclusion, goal, risk, fix and the other, more exact kinds"
-          items={KINDS.filter((k) => !CORE_KINDS.has(k)).map((k) => ({
-            label: KIND_META[k].label,
-            hint: "",
-            icon: <span className={`bp-${k} bp-accent`}><Symbol kind={k} /></span>,
-            run: () => usePlan.getState().addCardNear(k),
-          }))}
-        />
-      </span>
+      {/* One card at a time: everyday kinds in plain words first, the exact terms after. */}
+      <PopMenu
+        id="bp-add"
+        label={<span className="text-[13px]">+ Add</span>}
+        buttonClass="bp-btn"
+        title="Add one card"
+        width={330}
+        items={[...CORE_KINDS, ...KINDS.filter((k) => !CORE_KINDS.has(k))].map((k) => ({
+          label: KIND_META[k].label,
+          hint: PLAIN[k] && CORE_KINDS.has(k) ? PLAIN[k] : "",
+          desc: CORE_KINDS.has(k) ? PLAIN[k] : KIND_META[k].hint,
+          icon: <span className={`bp-${k} bp-accent`}><Symbol kind={k} /></span>,
+          run: () => usePlan.getState().addCardNear(k),
+        }))}
+      />
       <span className="mx-1 h-5 w-px bg-[var(--line)] max-md:hidden" />
-      <button onClick={tidyNow} className="bp-btn max-md:!hidden" title="Lay the sheet out left to right by how cards connect (undoable)">Tidy</button>
       <button onClick={() => open("find")} className="bp-btn max-md:!hidden" title="Find a card (Ctrl/⌘+K)" aria-label="Find a card">Find</button>
       {/* Phones: the sheet as a readable list (it has its own filter, so it stands in for Find). */}
       <button onClick={() => open("outline")} className="bp-btn md:!hidden" title="The sheet as a list">List</button>
-      <button onClick={() => open("start")} className="bp-btn max-md:!hidden" title="Examples, a guided tour, and templates">Start</button>
       <button onClick={() => open("share")} className="bp-btn bp-btn-primary max-md:!hidden" title="Share a read-only link, or export Markdown for an AI consistency check">
         Share
       </button>
@@ -235,25 +167,24 @@ function Toolbar({ open }: { open: (o: Overlay) => void }) {
       <PopMenu
         id="bp-more"
         label="⋯ More"
-        title="More: dump, generate, frame, tidy, fit, export, import"
+        title="More: examples, frame, tidy, fit, export, import"
         items={[
           ...(window.innerWidth < 768
             ? [
                 { label: "Find a card", run: () => open("find") },
                 { label: "Share", run: () => open("share") },
-                { label: "Start: examples, tour, templates", run: () => open("start") },
                 { label: "Sheets", run: () => open("sheets") },
                 { label: "Help", hint: "?", run: () => open("help") },
               ]
             : []),
-          { label: "Write it out (notes → cards)", hint: "D", run: () => open("write") },
+          { label: "Start: examples, tour, templates", hint: "", run: () => open("start") },
           { label: "Think it through (questions)", hint: "", run: () => open("guide") },
           { label: "Generate ideas", hint: "G", run: () => open("gen") },
           { label: "Frame cards", hint: "F", run: frameNow },
           { label: "Outline (the sheet as a list)", hint: "O", run: () => open("outline") },
           { label: "Tidy layout", hint: "", run: tidyNow },
           { label: "Fit to screen", hint: "", run: () => fitToScreen() },
-          { label: "Export file", hint: "", run: exportPlan },
+          { label: "Export this sheet", hint: "", run: exportPlan },
           { label: "Import file", hint: "", run: () => file.current?.click() },
           ...(isInstalled() ? [] : [{ label: "Install app (works offline)", hint: "", run: () => void installApp() }]),
         ]}
@@ -268,7 +199,9 @@ function Toolbar({ open }: { open: (o: Overlay) => void }) {
           if (!f) return;
           try {
             const d = JSON.parse(await f.text());
-            if (!d || typeof d !== "object" || !d.nodes || !d.edges) toast("That file doesn't look like a Blueprint sheet.");
+            const backup = backupSheets(d);
+            if (backup) restoreBackup(backup);
+            else if (!d || typeof d !== "object" || !d.nodes || !d.edges) toast("That file doesn't look like a Blueprint sheet.");
             else if (newSheet({ project: d.project || f.name.replace(/\.blueprint\.json$|\.json$/, ""), nodes: d.nodes, edges: d.edges, frames: d.frames ?? {}, counters: d.counters ?? {} })) {
               fitToScreen();
               window.dispatchEvent(new CustomEvent("blueprint-close-overlay"));
@@ -572,6 +505,14 @@ export default function Planner() {
       else if (usePlan.getState().viewing) exitViewer();
       if (!code && Object.keys(usePlan.getState().nodes).length === 0) setOverlay((o) => ({ kind: "start", n: o.n + 1 }));
       setReady(true);
+      if (code) return;
+      // Something worth coming back for? Say so once the toast area is on screen.
+      const sheets = allSheets();
+      const due = sheets.filter((d) => (nextReview(d.nodes) ?? Infinity) <= Date.now());
+      setTimeout(() => {
+        if (due.length) toast(`Time to look back on a decision in “${sheetTitle(due[0].project, due[0].nodes)}”${due.length > 1 ? ` and ${due.length - 1} more` : ""} — open it from Sheets`);
+        else nudgeBackup(sheets.reduce((n, d) => n + Object.keys(d.nodes).length, 0));
+      }, 600);
     });
   }, []);
 
@@ -755,7 +696,6 @@ export default function Planner() {
             <span className="bp-mono text-[11px] font-semibold uppercase tracking-[0.3em] text-[var(--ink)]">Blueprint</span>
           </div>
           <Toolbar open={open} />
-          <div className="ml-auto"><Pipeline /></div>
         </header>
         <div className="flex flex-col items-center gap-2 empty:hidden">
           <ViewerBar />
@@ -794,7 +734,7 @@ export default function Planner() {
             {!overlay.kind && tour?.tour && <Tour key={tour.id} steps={tour.tour} onEnd={() => setTour(null)} />}
           </div>
           {selection?.type === "node" && (
-            <Inspector id={selection.id} onGenerate={() => setOverlay((o) => ({ kind: "gen", n: o.n + 1 }))} />
+            <Inspector id={selection.id} />
           )}
           {selection?.type === "edge" && <EdgePanel id={selection.id} />}
           {selection?.type === "frame" && <FramePanel id={selection.id} />}

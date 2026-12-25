@@ -147,8 +147,8 @@ export function Start({
           </ul>
         </section>
 
-        <section>
-          <div className="bp-label mb-2">Start your own from a template</div>
+        <details>
+          <summary className="bp-label mb-2 cursor-pointer hover:text-[var(--ink)]">Start from a template</summary>
           <ul className="grid gap-2 sm:grid-cols-2">
             {templates.map((st) => (
               <Item key={st.id} st={st} onPick={() => pick(st)} />
@@ -158,7 +158,7 @@ export function Start({
             Templates are just structure: replace every <span className="bp-mono">[bracket]</span> with your own words, and
             delete what you don&apos;t need.
           </p>
-        </section>
+        </details>
 
         <section className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-4">
           <button onClick={onClose} className="bp-btn">Blank sheet</button>

@@ -7,10 +7,11 @@ import { useImageSrc } from "@/lib/images";
 import { deleteWithUndo } from "@/lib/history";
 import { usePlan, useReadOnly } from "@/lib/store";
 import { BELIEF_KINDS, CAUSAL, DEFAULT_CONFIDENCE, KIND_META, REL_META, TEXT_SIZE, TEXT_W, relVerb, type Kind, type Status } from "@/lib/types";
+import { Decide } from "./Decide";
 import { KindOptions } from "./KindOptions";
 import { Symbol } from "./NodeCard";
 
-export default function Inspector({ id, onGenerate }: { id: string; onGenerate: () => void }) {
+export default function Inspector({ id }: { id: string }) {
   const node = usePlan((s) => s.nodes[id]);
   const edges = usePlan((s) => s.edges);
   const nodes = usePlan((s) => s.nodes);
@@ -223,9 +224,6 @@ export default function Inspector({ id, onGenerate }: { id: string; onGenerate: 
         >
           {gathered ? "Ungather" : "Gather"}
         </button>
-        <button onClick={onGenerate} className="bp-btn" title="Run the idea lenses on this card">
-          Generate from this
-        </button>
         <button
           onClick={() => startLinking(id)}
           className="bp-btn"
@@ -235,6 +233,7 @@ export default function Inspector({ id, onGenerate }: { id: string; onGenerate: 
         </button>
         <button onClick={() => deleteWithUndo({ type: "node", id })} className="bp-btn bp-btn-danger">Delete</button>
       </div>
+      {node.kind === "question" && <Decide key={id} q={node} />}
       <label className="bp-label mt-3 block">{node.kind === "snippet" ? "Snippet" : "Notes"}</label>
       <textarea
         aria-label="Notes"

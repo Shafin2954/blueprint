@@ -180,10 +180,10 @@ export const HELP: HelpEntry[] = [
   },
   {
     id: "strength", group: "Links", title: "Link strength",
-    summary: "Weak ×0.5, normal ×1, strong ×1.5 — how much a supporting or contradicting link counts.",
-    body: "Click a supports or contradicts link to set its strength. A clue that clinches it is strong; one that only hints is weak. Its weight in the for/against bar is the card's “how sure” × the strength. Thicker lines are stronger links.",
+    summary: "Weak ×0.5, normal ×1, strong ×1.5, decisive ×3 — how much a supporting or contradicting link counts.",
+    body: "Click a supports or contradicts link to set its strength. A clue that only hints is weak. In a decision, it says how much the reason matters to you, which isn't the same as how sure you are of it. Decisive means it settles things on its own: a dealbreaker, a must-have, or a clue that rules an answer out. An answer with something decisive against it is ranked last, whatever else is for it. In Write, end a reason with “!” (matters a lot) or “!!” (decides it). Its weight in the for/against bar is the card's “how sure” × the strength. Thicker lines are stronger links.",
     demo: [[c("evidence", "Fingerprints on the tin", { sure: 80 }), "supports", c("claim", "Brother took it")]],
-    keywords: "strength weight strong weak counts thick thin",
+    keywords: "strength weight strong weak counts thick thin decisive dealbreaker must-have matters important",
   },
   {
     id: "linking", group: "Links", title: "Making and changing links",
@@ -221,6 +221,8 @@ export const HELP: HelpEntry[] = [
     ["Step that leads nowhere", "A step that feeds nothing.", "Link it to what it's for, or delete it."],
     ["Risk without a counter-move", "A risk with empty notes.", "Write what you'll do about it."],
     ["Open question, nobody on it", "A question with no links and no notes.", "Link candidate answers, or the step that will find out."],
+    ["Everything counts the same", "A decision with three or more reasons that all have the same weight.", "Press “Say what matters” and set how much each reason matters."],
+    ["Leaning past a dealbreaker", "You're 60%+ for an option that has something decisive against it.", "Decide whether it's really a dealbreaker, or drop the option."],
     ["Floating cards", "Cards (other than thoughts and sparks) connected to nothing.", "Link them in, or let them go."],
     ["Lots of ideas, no direction", "Five or more thoughts and sparks, no goals.", "Promote one. It's reversible."],
   ] as const).map(([title, when, fix]): HelpEntry => ({
@@ -234,6 +236,24 @@ export const HELP: HelpEntry[] = [
   })),
 
   // ── Tools ──
+  {
+    id: "decision", group: "Tools", title: "Decisions & looking back",
+    summary: "Write down what you chose and how sure you were; the app asks later how it went.",
+    body: "Select a Question and open “Made up your mind?”. Save what you chose, how sure you were and when to look back. When that day comes, Blueprint says so the next time you open it (it can't send notifications). Say whether it went well, so-so or badly and what you learned. After a few, Sheets shows your track record: how sure you tend to be against how things turn out. Decisions are left out of share links.",
+    keywords: "decide decision review outcome journal calibration track record look back",
+  },
+  {
+    id: "ai", group: "Tools", title: "AI, with your own key",
+    summary: "Two buttons, off until you add an OpenRouter key: “Sort this for me” and “What am I missing?”",
+    body: "“Sort this for me” (in Write) suggests what each line is and what it's about. It never changes your words, never overrides a type you picked or a line you indented, and nothing lands on the sheet until you press Add. “What am I missing?” (under Plot holes) reads the sheet and answers only with questions, which you can add as Question cards.\n\nYou need a key from openrouter.ai; put a small spending limit on it. Pressing a button sends the notes or the sheet's cards (not pictures) to OpenRouter and the model you chose. Nothing is ever sent on its own. The key is kept only until you close the tab.",
+    keywords: "ai artificial intelligence byok key openrouter model sort classify missing privacy gpt claude gemini",
+  },
+  {
+    id: "backup", group: "Tools", title: "Back up everything",
+    summary: "Sheets → Back up all saves one file with every sheet and picture in it.",
+    body: "Your sheets exist only in this browser, and browsers can clear a site's data: when space runs low, when you clear history, or (Safari) after a while without a visit unless the app is on your Home Screen. “Back up all” saves everything in one file. Import that file, here or on another device, to bring the sheets back; ones you already have unchanged are skipped, and nothing is overwritten.",
+    keywords: "backup restore export import lose lost data device sync safe",
+  },
   {
     id: "write", group: "Tools", title: "Write it out",
     summary: "Type it like notes; it becomes cards and links. Shortcut: D.",
@@ -262,7 +282,7 @@ export const HELP: HelpEntry[] = [
   {
     id: "answers", group: "Tools", title: "Questions & answers",
     summary: "Rival answers ranked by evidence, in the Big picture tab.",
-    body: "Link claims into a question as possible answers. Each answer shows its for/against bar and your own confidence, sorted by net weight.",
+    body: "Link claims into a question as possible answers. Each answer shows its for/against bar and your own confidence, sorted by net weight. For a decision (“Should I…”), each option also lists its reasons with a “how much does it matter” choice, and an option with a dealbreaker against it goes last.",
     keywords: "rank compare hypotheses mystery god",
   },
   {
@@ -298,7 +318,7 @@ export const HELP: HelpEntry[] = [
   {
     id: "share", group: "Tools", title: "Share with AI (Markdown)",
     summary: "Share → export the sheet as Markdown for an AI's second opinion.",
-    body: "Blueprint never talks to an AI. This produces a .md file with every card, confidence, source, link (and its strength), frame groups, the weighing and the flags already raised, plus an optional consistency-check request. Copy or download it, then paste into any assistant. Images aren't included.",
+    body: "This sends nothing anywhere. It produces a .md file with every card, confidence, source, link (and its strength), frame groups, the weighing and the flags already raised, plus an optional consistency-check request. Copy or download it, then paste into any assistant. Images aren't included.",
     keywords: "export markdown md ai chatgpt claude consistency",
   },
 
@@ -323,7 +343,7 @@ export const HELP: HelpEntry[] = [
   {
     id: "command", group: "Tools", title: "Command bar",
     summary: "Type cards at the bottom of the screen: /evidence Rent is cheaper, conf: 70, for: C-01 (desktop).",
-    body: "Press / anywhere on the sheet (or just start typing) to jump there.\n\n• Start with a card type: /thought /spark /question /assumption /evidence /claim /conclusion /goal /milestone /step /risk /snippet — or short forms /e /c /q /g /d /m /r.\n• Then the title. No slash at all = a quick thought (or a question, if it ends with “?”).\n• Fields after commas — desc: notes · conf: how sure (0–100) · from: source · link: a URL · status: todo/doing/done\n• Links — for: C-01 (supports) · against: C-01 · answers: Q-01 · to: G-01 (feeds) · after: T-01 · because: E-02. Several refs are fine; “last” = the card you just made. strength: weak|strong.\n• /link E-01 C-02 contradicts — link two existing cards.\n\nThe line above the bar shows what Enter will do. Tab completes a command (on an empty bar, repeats the last one); ↑ recalls earlier lines; each line is one undo step.",
+    body: "Press / anywhere on the sheet (or just start typing) to jump there.\n\n• Start with a card type: /thought /spark /question /assumption /evidence /claim /conclusion /goal /milestone /step /risk /snippet — or short forms /e /c /q /g /d /m /r.\n• Then the title. No slash at all = a quick thought (or a question, if it ends with “?”).\n• Fields after commas — desc: notes · conf: how sure (0–100) · from: source · link: a URL · status: todo/doing/done\n• Links — for: C-01 (supports) · against: C-01 · answers: Q-01 · to: G-01 (feeds) · after: T-01 · because: E-02. Several refs are fine; “last” = the card you just made. strength: weak|strong|decisive.\n• /link E-01 C-02 contradicts — link two existing cards.\n\nThe line above the bar shows what Enter will do. Tab completes a command (on an empty bar, repeats the last one); ↑ recalls earlier lines; each line is one undo step.",
     keywords: "command bar type slash shortcut syntax keyboard quick add",
   },
   {
@@ -391,9 +411,9 @@ export const HELP: HelpEntry[] = [
     keywords: "source origin independent duplicate echo rumor weight",
   },
   {
-    id: "more-kinds", group: "Tools", title: "Core cards & “+ more”",
-    summary: "The toolbar starts with six cards; “+ more” shows all twelve.",
-    body: "Thought, Question, Evidence, Claim, Conclusion and Step cover most thinking. “+ more” adds Spark, Assumption, Goal, Milestone, Risk and Snippet. Any card can change kind later in the inspector, and the setting is remembered.",
+    id: "more-kinds", group: "Tools", title: "“+ Add”: which card?",
+    summary: "“+ Add” lists the everyday cards in plain words first, then the more exact kinds.",
+    body: "Something you're asking, something wrong, why it happens, something you know, something you think, something you could do: those cover most thinking. Not sure? Add a Thought. Any card can change type later in its editor, and its links follow.",
     keywords: "simple fewer more toolbar kinds",
   },
   {
