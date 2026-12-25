@@ -55,6 +55,7 @@ export function boardToMarkdown(project: string, nodes: Nodes, edges: Edges, wit
       ].filter(Boolean);
       out.push(`- **${n.ref}**${meta.length ? ` _(${meta.join(", ")})_` : ""} — ${n.title}`);
       if (n.body.trim()) out.push(n.kind === "snippet" ? "  ```\n" + n.body.replace(/^/gm, "  ") + "\n  ```" : indent(n.body));
+      if (n.decision) out.push(`  Decided: ${n.decision.pick} (${n.decision.sure}% sure)${n.decision.outcome ? `, went ${{ good: "well", mixed: "so-so", bad: "badly" }[n.decision.outcome]}` : ""}`);
       if (n.source) out.push(`  From: ${n.source}`);
       if (n.link) out.push(`  Source: <${n.link}>`);
       if (n.image) {
@@ -92,7 +93,7 @@ export function boardToMarkdown(project: string, nodes: Nodes, edges: Edges, wit
     .filter(({ b }) => b.score !== null)
     .map(({ n, b }) => `- **${n.ref}** ${n.title}: for ${Math.round(b.forW)} (${b.pro.map((p) => p.ref).join(", ") || "—"}) vs against ${Math.round(b.againstW)} (${b.con.map((p) => p.ref).join(", ") || "—"})`);
   if (lines.length) {
-    out.push("## How the weights add up", "", "_Each supporting or contradicting card adds its own confidence to that side, ×0.5 for weak links and ×1.5 for strong ones; cards from the same source count once._", "", ...lines, "");
+    out.push("## How the weights add up", "", "_Each supporting or contradicting card adds its own confidence to that side, ×0.5 for weak links, ×1.5 for strong ones and ×3 for decisive ones; cards from the same source count once._", "", ...lines, "");
   }
 
   const flags = findHoles(nodes, edges);

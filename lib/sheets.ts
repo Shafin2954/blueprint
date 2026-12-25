@@ -8,11 +8,12 @@
  * unparks the target, so no sheet is ever stored twice (images are big).
  */
 import { useSyncExternalStore } from "react";
-import { usePlan, withoutSaving } from "./store";
+import { flushSave, usePlan, withoutSaving } from "./store";
+import { nextReview } from "./decide";
 import { historyImageRefs, loadWithoutHistory } from "./history";
 import { sheetTitle } from "./naming";
 import { collectGarbage, internImages, listStoredRefs } from "./images";
-import { KINDS, type Edge, type Frame, type Kind, type PlanNode, type View } from "./types";
+import { KINDS, type Decision, type Edge, type Frame, type Kind, type PlanNode, type View } from "./types";
 
 export interface SheetData {
   project: string;
@@ -29,6 +30,8 @@ export interface SheetMeta {
   name: string;
   cards: number;
   updatedAt: number;
+  /** When a decision on it is next due a look back. */
+  review?: number;
 }
 
 const INDEX = "blueprint-sheets-v1";
@@ -72,7 +75,7 @@ function currentData(): SheetData {
 function touchCurrent() {
   const s = usePlan.getState();
   if (s.viewing) return; // a shared sheet being viewed isn't one of yours
-  const meta: SheetMeta = { id: s.sheetId, name: sheetTitle(s.project, s.nodes), cards: Object.keys(s.nodes).length, updatedAt: Date.now() };
+  const meta: SheetMeta = { id: s.sheetId, name: sheetTitle(s.project, s.nodes), cards: Object.keys(s.nodes).length, updatedAt: Date.now(), review: nextReview(s.nodes) };
   const i = index.findIndex((m) => m.id === s.sheetId);
   if (i >= 0) index[i] = meta;
   else index.unshift(meta);
@@ -149,7 +152,8 @@ function park(): boolean {
   }
 }
 
-function open(id: string, data: SheetData, viewing: { returnTo: string } | null = null) {
+/** Make a sheet the open one. True once it's safely saved as such, so its parked copy can go. */
+function open(id: string, data: SheetData, viewing: { returnTo: string } | null = null): boolean {
   loadWithoutHistory(() =>
     usePlan.setState({
       viewing,
@@ -166,6 +170,7 @@ function open(id: string, data: SheetData, viewing: { returnTo: string } | null 
       linking: null,
     }),
   );
+  return flushSave();
 }
 
 export function switchSheet(id: string): boolean {
@@ -175,8 +180,7 @@ export function switchSheet(id: string): boolean {
   if (!raw) return false;
   touchCurrent();
   if (!park()) return false;
-  open(id, JSON.parse(raw) as SheetData);
-  localStorage.removeItem(slot(id));
+  if (open(id, JSON.parse(raw) as SheetData)) localStorage.removeItem(slot(id));
   touchCurrent();
   return true;
 }
@@ -203,9 +207,56 @@ export function duplicateSheet(id: string): boolean {
     return false;
   }
   const at = index.findIndex((m) => m.id === id);
-  index.splice(at + 1, 0, { id: nid, name: copy.project, cards: Object.keys(copy.nodes).length, updatedAt: Date.now() });
+  index.splice(at + 1, 0, { id: nid, name: copy.project, cards: Object.keys(copy.nodes).length, updatedAt: Date.now(), review: nextReview(copy.nodes) });
   writeIndex();
   return true;
+}
+
+/** Every sheet in this browser, the open one included. */
+export function allSheets(): SheetData[] {
+  const s = usePlan.getState();
+  const out: SheetData[] = [];
+  for (const m of index) {
+    if (m.id === s.sheetId) {
+      if (!s.viewing) out.push(currentData());
+      continue;
+    }
+    try {
+      const raw = localStorage.getItem(slot(m.id));
+      if (raw) out.push(JSON.parse(raw) as SheetData);
+    } catch {
+      /* one unreadable sheet shouldn't stop the rest */
+    }
+  }
+  return out;
+}
+
+/** Every decision recorded on any sheet. */
+export const allDecisions = (): Decision[] => allSheets().flatMap((s) => Object.values(s.nodes).flatMap((n) => (n.decision ? [n.decision] : [])));
+
+/** Park sheets beside yours (from a backup). Ones you already have, unchanged, are skipped. */
+export function addSheets(sheets: SheetData[]): { added: number; skipped: number } {
+  const have = new Set(allSheets().map((s) => `${s.project}\n${contentKey(s)}`));
+  let added = 0;
+  let skipped = 0;
+  for (const data of sheets) {
+    if (!Object.keys(data.nodes).length || have.has(`${data.project}\n${contentKey(data)}`)) {
+      skipped++;
+      continue;
+    }
+    const id = newId();
+    try {
+      localStorage.setItem(slot(id), JSON.stringify(data));
+    } catch {
+      window.dispatchEvent(new CustomEvent("blueprint-storage-full"));
+      break;
+    }
+    index.push({ id, name: sheetTitle(data.project, data.nodes), cards: Object.keys(data.nodes).length, updatedAt: Date.now(), review: nextReview(data.nodes) });
+    added++;
+  }
+  writeIndex();
+  maintainImages().catch(() => {}); // embedded pictures move to the image store
+  return { added, skipped };
 }
 
 export function renameSheet(id: string, name: string) {
@@ -235,8 +286,7 @@ export function deleteSheet(id: string) {
       ? (JSON.parse(localStorage.getItem(slot(other.id)) ?? "null") as SheetData)
       : { project: "Untitled", nodes: {}, edges: {}, counters: {} as Record<Kind, number> };
     const target = other?.id ?? newId();
-    open(target, data);
-    if (other) localStorage.removeItem(slot(other.id));
+    if (open(target, data) && other) localStorage.removeItem(slot(other.id));
   } else {
     localStorage.removeItem(slot(id));
   }
@@ -350,8 +400,7 @@ export function exitViewer() {
   const back = s.viewing.returnTo;
   const raw = localStorage.getItem(slot(back));
   const data: SheetData = raw ? JSON.parse(raw) : { project: "Untitled", nodes: {}, edges: {}, counters: {} as Record<Kind, number> };
-  open(raw ? back : newId(), data);
-  if (raw) localStorage.removeItem(slot(back));
+  if (open(raw ? back : newId(), data) && raw) localStorage.removeItem(slot(back));
   touchCurrent();
 }
 

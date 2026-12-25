@@ -116,7 +116,7 @@ export const STARTERS: Starter[] = [
       { text: "Plot holes points out where reasoning doesn't hold. Here: you're 80% sure the dog did it, but the evidence leans the other way — and the conclusion is far surer than the claim it rests on.", tab: "holes" },
       { text: "Big picture ranks the possible answers to a question by their evidence, next to how sure you said you are.", tab: "picture" },
       { text: "To link cards, select one and press “Link to…”, then pick the other — or drag from a card's right-hand dot (on a phone, hold the dot first). Gather several cards (or Shift-click them) to combine them into a conclusion.", focus: "D-01" },
-      { text: "That's the core. Start (toolbar) has templates for your own questions; Sheets keeps several boards. Press ? for help on anything." },
+      { text: "That's the core. More → Start has templates for your own questions; Sheets keeps several boards. Press ? for help on anything." },
     ],
   },
   {

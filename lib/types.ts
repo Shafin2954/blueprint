@@ -18,6 +18,18 @@ export type Kind =
   | "text";
 export type Status = "todo" | "doing" | "done";
 
+export interface Decision {
+  /** What you went with, in words (the option card may change or go later). */
+  pick: string;
+  /** How sure you were at the time, 0–100. */
+  sure: number;
+  at: number;
+  /** When to look back at it. */
+  review?: number;
+  outcome?: "good" | "mixed" | "bad";
+  learned?: string;
+}
+
 export interface PlanNode {
   id: string;
   /** Drawing reference shown on the card, e.g. "G-02". */
@@ -43,6 +55,8 @@ export interface PlanNode {
   source?: string;
   /** Set on cards opened from a share link whose image was left out of the link. */
   imageOmitted?: boolean;
+  /** Questions only: what you decided, and how it turned out. Yours alone: left out of share links. */
+  decision?: Decision;
   /** Text (decoration) only: box width and font size in px, and regular instead of bold weight. */
   w?: number;
   size?: number;
@@ -56,7 +70,7 @@ export interface PlanNode {
  */
 export type Rel = "feeds" | "supports" | "contradicts";
 
-export type Strength = "weak" | "normal" | "strong";
+export type Strength = "weak" | "normal" | "strong" | "decisive";
 
 export interface Edge {
   id: string;
@@ -71,6 +85,8 @@ export const STRENGTH: Record<Strength, { mult: number; label: string; adverb: s
   weak: { mult: 0.5, label: "Weak", adverb: "weakly" },
   normal: { mult: 1, label: "Normal", adverb: "" },
   strong: { mult: 1.5, label: "Strong", adverb: "strongly" },
+  // Settles it on its own: a dealbreaker, a must-have, a clue that rules an answer out.
+  decisive: { mult: 3, label: "Decisive", adverb: "decisively" },
 };
 
 /** "supports" into a question reads as "answers": that's what the link means there. */

@@ -21,9 +21,27 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#0b335f", viewportFit: "cover" };
 
+/**
+ * The only place outside this site the page may talk to is OpenRouter, and only when you press
+ * an AI button. Next's static pages start with inline scripts, hence 'unsafe-inline'.
+ * Left out in development, where hot reloading needs more.
+ */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  "connect-src 'self' data: blob: https://openrouter.ai",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join("; ");
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+      <head>{process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}</head>
       <body className="h-full overflow-hidden font-sans">{children}</body>
     </html>
   );

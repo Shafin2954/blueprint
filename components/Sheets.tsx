@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { usePlan } from "@/lib/store";
-import { deleteSheet, duplicateSheet, newSheet, renameSheet, switchSheet, useSheets } from "@/lib/sheets";
+import { allDecisions, deleteSheet, duplicateSheet, newSheet, renameSheet, switchSheet, useSheets } from "@/lib/sheets";
 import { toast } from "@/lib/history";
+import { backupAll, lastBackup } from "@/lib/backup";
+import { trackRecord } from "@/lib/decide";
 
 function ago(t: number) {
   const s = Math.max(0, (Date.now() - t) / 1000);
@@ -17,6 +19,9 @@ export function Sheets({ onClose, onNew }: { onClose: () => void; onNew: () => v
   const sheets = useSheets();
   const current = usePlan((s) => s.sheetId);
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [saved, setSaved] = useState(lastBackup);
+  const [record] = useState(() => trackRecord(allDecisions()));
+  const [now] = useState(() => Date.now());
 
   const fail = () => toast("Couldn't do that — browser storage may be full. Export a sheet or remove some images.");
 
@@ -56,6 +61,7 @@ export function Sheets({ onClose, onNew }: { onClose: () => void; onNew: () => v
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <span className="bp-mono text-[10px] text-[var(--ink-faint)]">
                   {m.cards} card{m.cards === 1 ? "" : "s"} · {ago(m.updatedAt)}
+                  {m.review && m.review <= now && <span className="text-[var(--spark)]"> · time to look back</span>}
                 </span>
                 <span className="ml-auto flex gap-1">
                   {!isOpen && (
@@ -94,9 +100,32 @@ export function Sheets({ onClose, onNew }: { onClose: () => void; onNew: () => v
           );
         })}
       </ul>
-      <p className="border-t border-[var(--line)] px-4 py-2.5 text-[11px] text-[var(--ink-faint)]">
-        Sheets live in this browser only. Use Export to back one up or move it to another device.
-      </p>
+      {record && (
+        <p className="border-t border-[var(--line)] px-4 py-2.5 text-[11px] text-[var(--ink-dim)]">
+          Your track record: {record.reviewed} decision{record.reviewed === 1 ? "" : "s"} looked back on. You were {record.sure}% sure on
+          average; they went {record.went}% well (so-so counts half).
+          {record.reviewed < 5 ? " Too few to read much into yet." : record.sure - record.went > 15 ? " You tend to be surer than things turn out." : record.went - record.sure > 15 ? " Things tend to go better than you expect." : ""}
+        </p>
+      )}
+      <div className="flex items-center gap-3 border-t border-[var(--line)] px-4 py-2.5 text-[11px] text-[var(--ink-faint)]">
+        <p className="flex-1">
+          Sheets live in this browser only, and a browser can clear them. {saved ? `Last backup: ${ago(saved)}.` : "Never backed up."} Import brings a
+          backup back, here or on another device.
+        </p>
+        <button
+          onClick={() =>
+            backupAll()
+              .then((n) => {
+                setSaved(Date.now());
+                toast(`Saved a copy of ${n} sheet${n === 1 ? "" : "s"}`);
+              })
+              .catch(() => toast("Couldn't make the backup file."))
+          }
+          className="bp-btn shrink-0 text-[11px]"
+        >
+          Back up all
+        </button>
+      </div>
     </div>
   );
 }

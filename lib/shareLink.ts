@@ -41,6 +41,7 @@ export async function encodeSheet(sheet: SharedSheet): Promise<string> {
   const nodes = Object.fromEntries(
     Object.entries(sheet.nodes).map(([id, n]) => {
       const { image, ...rest } = n;
+      delete rest.decision; // how your decisions turned out is yours, not part of what you share
       return [id, image || rest.imageOmitted ? { ...rest, imageOmitted: true } : rest];
     }),
   );
@@ -62,7 +63,7 @@ const num = (v: unknown, fallback = 0) => (typeof v === "number" && Number.isFin
 const str = (v: unknown, max = 2000) => (typeof v === "string" ? v.slice(0, max) : "");
 const KINDS = new Set(Object.keys(KIND_META));
 const RELS = new Set(["feeds", "supports", "contradicts"]);
-const STRENGTHS = new Set(["weak", "normal", "strong"]);
+const STRENGTHS = new Set(["weak", "normal", "strong", "decisive"]);
 const STATUSES = new Set(["todo", "doing", "done"]);
 
 /**

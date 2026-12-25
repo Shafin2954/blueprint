@@ -12,7 +12,7 @@ SPARK ─► GOAL ─► MILESTONE ─► STEP (todo → doing → done)
      SNIPPET / RISK feed in as raw material and counter-moves
 ```
 
-A place for your own brain to play: no AI inside, no network calls, nothing prebuilt about *what* you think. Use it to unravel an idea, work through a big question ("does God exist?"), solve a mystery from the clues you've found, or plan a project.
+A place for your own brain to play. It works fully offline and nothing leaves your browser. Optional AI, with your own key, can sort your notes and ask what you're missing; it never writes your thoughts for you. Use it to unravel an idea, work through a big question ("does God exist?"), solve a mystery from the clues you've found, or plan a project.
 
 ## What it does
 
@@ -28,7 +28,7 @@ Should I move to Berlin?
   ? can I keep my job remotely
 ```
 
-Plain words do the sorting — *because* is a reason for, *but* a reason against, *so* a conclusion, *?* a question (lines under a question are its answers), *why:* a cause, *todo:* a step, *(80%)* how sure. A line like *I keep missing deadlines* with lines under it is read as a problem and its causes (or fixes, for lines like *block my phone after 9*). You never need to know the type names: tap a type and pick from plain words (*Something's wrong*, *Why it happens*, *Something I could do*…). It all happens with a live preview that shows what each line becomes before anything is added. Or press **Start → Think it through** and answer a few plain questions (make a decision, find out why something goes wrong, plan, check if something is true); your answers become the notes.
+Plain words do the sorting — *because* is a reason for, *but* a reason against, *so* a conclusion, *?* a question (lines under a question are its answers), *why:* a cause, *todo:* a step, *(80%)* how sure, *!* matters a lot, *!!* a dealbreaker. A line like *I keep missing deadlines* with lines under it is read as a problem and its causes (or fixes, for lines like *block my phone after 9*). You never need to know the type names: tap a type and pick from plain words (*Something's wrong*, *Why it happens*, *Something I could do*…). It all happens with a live preview that shows what each line becomes before anything is added. Or press **Start → Think it through** and answer a few plain questions (make a decision, find out why something goes wrong, plan, check if something is true); your answers become the notes.
 
 **Type instead of click (desktop).** Press **/** and type into the command bar: `/evidence Rent is cheaper, conf: 70, from: Zillow, for: C-01`, `/claim Move, answers: Q-01`, `/step Book a week there, after: last, status: doing`, `/link E-01 C-02 contradicts`. A preview shows what Enter will do; cards are placed by what they link to.
 
@@ -38,9 +38,11 @@ Plain words do the sorting — *because* is a reason for, *but* a reason against
 
 **Say what you think, and how sure you are.** *Claims* are things you think might be true; *assumptions* are things you're taking for granted. Each has a "how sure am I?" slider.
 
-**Put it together.** Link evidence to claims as **supports** or **contradicts**, and mark a link **weak** (×0.5) or **strong** (×1.5). Each card shows a for/against bar: every linked card adds its confidence × the link's strength to that side. Shift-click several cards and hit **Combine → conclusion** to deduce what they mean together.
+**Put it together.** Link evidence to claims as **supports** or **contradicts**, and mark a link **weak** (×0.5), **strong** (×1.5) or **decisive** (×3). Each card shows a for/against bar: every linked card adds its confidence × the link's strength to that side. Shift-click several cards and hit **Combine → conclusion** to deduce what they mean together.
 
-**Compare rival answers.** Link several claims into a *Question* and the *Big picture* tab ranks them by the weight of evidence. Your own confidence is shown beside each one, so you can see where they disagree.
+**Compare rival answers.** Link several claims into a *Question* and the *Big picture* tab ranks them by the weight of evidence. Your own confidence is shown beside each one, so you can see where they disagree. For a decision, say how much each reason *matters* (not just how sure you are of it): an option with a dealbreaker against it goes last, however many small pluses it has.
+
+**Look back.** Save what you decided, how sure you were and when to check. Blueprint asks how it went, and over time shows whether you're surer than things turn out.
 
 **Catch plot holes.** The checker only looks at how cards connect and how sure you said you are, never at what the words mean:
 
@@ -69,9 +71,18 @@ Press **?** (or the ? button) for a searchable guide to every card, link, plot-h
 
 **Share a link:** *Share → Create link* packs the whole sheet into the link itself (after the `#`, which browsers never send to a server — nothing is uploaded). Whoever opens it sees it read-only and can save their own copy. Images are left out.
 
-### Share with AI (optional, outside the app)
+### Share with AI (outside the app)
 
-Blueprint never talks to an AI. **Share with AI** turns the board into a Markdown file: every card with its confidence and source, every link, how the weights add up, and the flags already raised, with a consistency-check request on top. Copy it or download the `.md`, then paste it into any assistant for a second opinion on whether your thinking holds together. Images aren't included.
+**Share with AI** turns the board into a Markdown file: every card with its confidence and source, every link, how the weights add up, and the flags already raised, with a consistency-check request on top. Copy it or download the `.md`, then paste it into any assistant for a second opinion on whether your thinking holds together. Images aren't included.
+
+## AI, with your own key (optional)
+
+Off until you add an [OpenRouter](https://openrouter.ai) key. Then:
+
+- **Sort this for me** (in Write) suggests a type and links for each line, with a short reason. Types you picked and lines you indented are never overridden, and nothing is added until you press Add.
+- **What am I missing?** (under Plot holes) reads the sheet and comes back only with questions.
+
+Pressing a button sends those notes, or the sheet's cards without pictures, to OpenRouter and the model you chose; nothing is sent on its own. The key is kept for the tab's session only, because sites on the same `github.io` address share storage. Put a small spending limit on it. A content security policy stops the page from talking to anywhere but itself and OpenRouter.
 
 ## Install
 
@@ -82,7 +93,7 @@ Blueprint is an installable web app: on a phone use **Share → Add to Home Scre
 - **Undo / redo everything** with ↶ ↷ or Ctrl/⌘+Z, Ctrl/⌘+Shift+Z. Deleting shows a toast with an Undo button.
 - **Keyboard only:** arrows move between cards, Enter edits, L links, N adds the next card, Space/C gather and combine, F frames. Screen readers announce the selected card.
 - **Images** are stored in the browser's IndexedDB (plenty of room), separate from the sheets; Export embeds them so a backup file is complete.
-- **Sheets:** keep as many boards as you like (new, open, rename, duplicate, delete). They save automatically in this browser; use **Export** to back one up or move it to another device.
+- **Sheets:** keep as many boards as you like (new, open, rename, duplicate, delete). They save automatically in this browser; **Export** saves one; **Sheets → Back up all** saves everything in one file, and Import brings it back.
 
 ## Run
 
@@ -90,6 +101,7 @@ Blueprint is an installable web app: on a phone use **Share → Add to Home Scre
 npm install
 npm run dev      # http://localhost:3000
 npm test         # unit tests for the graph, weighing, plot-hole checks and export
+npm run test:e2e # browser tests (after a build)
 npm run build    # static site in ./out
 ```
 

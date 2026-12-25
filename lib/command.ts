@@ -137,7 +137,7 @@ export function parseCommand(input: string): Parsed {
     if (!REF_RE.test(from) || !REF_RE.test(to)) errors.push("Use card refs like E-01 and C-02.");
     const r = rel(how);
     if (!r) errors.push(`“${how}” isn't a link type — use supports, contradicts or feeds.`);
-    const st = strength && (["weak", "normal", "strong"] as Strength[]).find((s) => s === strength.toLowerCase());
+    const st = strength && (Object.keys(STRENGTH) as Strength[]).find((s) => s === strength.toLowerCase());
     return { action: errors.length ? null : { type: "link", from, to, rel: r!, ...(st ? { strength: st } : {}) }, errors };
   }
 
@@ -184,7 +184,7 @@ function finishAdd(kind: Kind, title: string, fields: [FieldName, string][], err
       case "strength": {
         const s = value.toLowerCase() as Strength;
         if (s in STRENGTH) action.strength = s;
-        else errors.push("strength: is weak, normal or strong.");
+        else errors.push("strength: is weak, normal, strong or decisive.");
         break;
       }
       default: {

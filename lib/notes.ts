@@ -16,13 +16,15 @@
  * name the card outright. "(80%)" at the end says how sure. "@C-01" on its own line stands
  * for an existing card, so lines under it attach to that card.
  *
+ * A reason ending in "!" matters a lot; "!!" (or "(dealbreaker)") settles it on its own.
+ *
  * With no marker, the card's kind follows from what it's under: under a question it's an
  * answer, under a claim a reason for it, under a problem a cause (or a fix, if it reads like
  * something to do), under a goal a step. A top line that says something is going wrong, with
  * lines under it, is a problem.
  */
 import { naturalRel } from "./reason";
-import { CAUSAL, type Kind, type Rel, type Status } from "./types";
+import { CAUSAL, type Kind, type Rel, type Status, type Strength } from "./types";
 
 export interface NoteItem {
   /** 0-based line in the text. */
@@ -37,9 +39,13 @@ export interface NoteItem {
   /** "up": this card → parent (a reason, an answer, a cause). "down": parent → this card (a conclusion). */
   dir?: "up" | "down";
   confidence?: number;
+  /** How much a reason matters, from a trailing "!" or "!!". */
+  strength?: Strength;
   status?: Status;
   /** "@C-01": stands for an existing card; nothing is created for it. */
   anchor?: string;
+  /** Their own linking word: "because", "but", "so". */
+  said?: "for" | "against" | "so";
   /** Kind came from an explicit marker or the user (not guessed from context). */
   explicit?: boolean;
 }
@@ -94,6 +100,9 @@ const ACTION =
 const TROUBLE =
   /\bkeeps?\s+\w+ing\b|\b(?:can['’]?t|cannot|won['’]?t|doesn['’]?t|isn['’]?t)\s+(?:\w+\s+)?(?:work|working|sleep|focus|finish|load|start|open|keep up)\b|\bnot working\b|\b(?:broken|crash(?:es|ed|ing)?|fail(?:s|ed|ing)|stuck|struggling|too (?:slow|late|many|much|expensive))\b|\b(?:is|are|gets?|feels?)\s+(?:so |really |very )?slow\b|\balways\s+(?:late|tired|behind|stressed|broke)\b|\b(?:dropped|fell|declined)\b/i;
 
+/** Asks something, even without the question mark: "should I learn Rust or Go". */
+const ASKS = /^(?:should|shall|am|can|could|do|does|did|is|are|will|would)\s+(?:i|we|it|he|she|they|you|the|my|our|this|that|there)\b/i;
+
 /** What an unmarked line under `parent` most likely is, and how it links. */
 function guess(parent: Kind | null, how: Mark["how"], words: string, hasLines: boolean): { kind: Kind; rel?: Rel; dir?: "up" | "down" } {
   if (how === "so") return { kind: "conclusion", rel: "supports", dir: "down" };
@@ -115,6 +124,7 @@ function guess(parent: Kind | null, how: Mark["how"], words: string, hasLines: b
 }
 
 const ANCHOR_RE = /^@\s*([a-z]{1,2}-\d{1,3})\s*:?\s*$/i;
+const MATTERS_RE = /\s*(?:(!!+|\((?:dealbreaker|deal breaker|must[- ]have|decides it)\))|(!|\((?:matters )?a lot\))|(\((?:matters )?a little\)))\s*$/i;
 const CONF_RE = /\s*\(?\b(\d{1,3})\s*%\s*(?:sure)?\)?\s*$/i;
 
 /** A line's depth and words, or null if there's nothing on it. */
@@ -162,14 +172,25 @@ export function parseNotes(text: string, overrides: Record<string, Kind> = {}, e
       if (!m.keep) body = body.slice(hit[0].length);
       break;
     }
+    // "!" and "(80%)" can come in either order.
+    let strength: Strength | undefined;
+    const takeStrength = () => {
+      const m = body.match(MATTERS_RE);
+      if (!m || m.index === 0) return;
+      strength = m[1] ? "decisive" : m[2] ? "strong" : "weak";
+      body = body.slice(0, m.index).trim();
+    };
+    const plain = body;
+    takeStrength();
     let confidence: number | undefined;
     const conf = body.match(CONF_RE);
     if (conf && +conf[1] <= 100) {
       confidence = +conf[1];
       body = body.slice(0, conf.index).trim();
     }
+    if (!strength) takeStrength();
     if (body.startsWith("?")) body = body.slice(1).trim();
-    const question = !mark.kind && /\?\s*$/.test(body);
+    const question = !mark.kind && (/\?\s*$/.test(body) || ASKS.test(body));
     let title = body.replace(/^\s*[:,-]\s*/, "").trim();
     if (!title) return;
     if ((mark.kind === "question" || question) && !title.endsWith("?")) title += "?";
@@ -189,6 +210,9 @@ export function parseNotes(text: string, overrides: Record<string, Kind> = {}, e
     }
     if (kind === "text" || parentKind === "text") rel = dir = undefined;
     if (!parentKind) rel = dir = undefined;
+    const weighs = rel === "supports" || rel === "contradicts";
+    // Not a reason for anything: "Finally!" is just how it was said.
+    if (strength && !weighs && /!\s*$/.test(plain)) title = `${title}!`.slice(0, 200);
     items.push({
       line,
       depth: stack.length,
@@ -197,9 +221,11 @@ export function parseNotes(text: string, overrides: Record<string, Kind> = {}, e
       parent: parentKind ? parent : null,
       rel,
       dir,
+      ...(strength && weighs ? { strength } : {}),
       ...(confidence !== undefined ? { confidence } : {}),
+      ...(mark.how ? { said: mark.how } : {}),
       ...(mark.status ? { status: mark.status } : {}),
-      ...(picked || marked ? { explicit: true } : {}),
+      ...(picked || (marked && !mark.hedge) ? { explicit: true } : {}),
     });
     stack.push({ indent, item: items.length - 1 });
   });
@@ -218,6 +244,8 @@ export const NOTE_WORDS: [string, string][] = [
   ["I could …  let's …", "under a problem or cause: a fix"],
   ["todo: …  or  [ ] …", "a step towards it"],
   ["(80%)", "how sure you are"],
+  ["… !", "a reason that matters a lot"],
+  ["… !!", "a reason that decides it: a dealbreaker or must-have"],
   ["goal: problem: root: fix: risk: idea: fact: claim: assume:", "name the card outright"],
   ["@C-01", "an existing card: lines under it attach to it"],
 ];

@@ -42,3 +42,7 @@ next-env.d.ts
 
 # netlify
 .netlify
+
+# browser tests
+/test-results
+/playwright-report

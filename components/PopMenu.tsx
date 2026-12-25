@@ -25,12 +25,14 @@ export function PopMenu({
   items,
   buttonClass = "bp-tool",
   id,
+  width: W = 232,
 }: {
   label: ReactNode;
   title?: string;
   items: MenuItem[];
   buttonClass?: string;
   id: string;
+  width?: number;
 }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -62,7 +64,6 @@ export function PopMenu({
   }, [rect]);
 
   const phone = typeof window !== "undefined" && window.innerWidth < 768;
-  const W = 232;
   const estH = items.length * 40 + 12;
   const style = rect
     ? phone
@@ -104,7 +105,7 @@ export function PopMenu({
             id={id}
             role="menu"
             onKeyDown={onKeyDown}
-            className={`bp-panel bp-menu fixed z-[60] py-1 ${phone ? "inset-x-2 bottom-2 max-h-[70dvh] overflow-y-auto" : ""}`}
+            className={`bp-panel bp-menu fixed z-[60] py-1 ${phone ? "inset-x-2 bottom-2 max-h-[70dvh] overflow-y-auto" : "max-h-[calc(100dvh-16px)] overflow-y-auto"}`}
             style={style}
           >
             {items.map((it) => (

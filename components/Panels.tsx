@@ -286,7 +286,7 @@ export function EdgePanel({ id }: { id: string }) {
       {rel !== "feeds" && (
         <>
           <div className="bp-label mt-4">How much does it count?</div>
-          <div className="mt-1 grid grid-cols-3 gap-1">
+          <div className="mt-1 grid grid-cols-2 gap-1">
             {(Object.keys(STRENGTH) as Strength[]).map((k) => (
               <button
                 key={k}
@@ -301,7 +301,7 @@ export function EdgePanel({ id }: { id: string }) {
             ))}
           </div>
           <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--ink-faint)]">
-            Strong evidence that clinches it, or something that only hints. Its weight is the card&apos;s “how sure” × this.
+            Something that only hints is weak; a dealbreaker or a clue that settles it is decisive. Its weight is the card&apos;s “how sure” × this.
           </p>
         </>
       )}
