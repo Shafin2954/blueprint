@@ -99,6 +99,7 @@ test("the AI sorts only when asked, with your key, and keeps the key out of stor
   await write(page, "sleeping at 3am\ntea at 10pm");
   await page.getByRole("button", { name: "Sort this for me (AI)" }).click();
   expect(calls).toBe(0);
+  await page.getByText("Add a key").click();
   await page.getByLabel("OpenRouter key").fill("sk-or-test");
   await page.getByRole("button", { name: "Use this key" }).click();
   await expect(page.getByLabel("Type of “Tea at 10pm”")).toHaveValue("cause");
@@ -106,6 +107,40 @@ test("the AI sorts only when asked, with your key, and keeps the key out of stor
   await expect(page.locator("[data-node-id]", { hasText: "P-01" })).toContainText("Sleeping at 3am");
   expect(calls).toBe(1);
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("sk-or-test");
+});
+
+test("notes can be sorted on this device: downloaded only when asked, then offline", async ({ page, context }) => {
+  const asked: string[] = [];
+  context.on("request", (r) => asked.push(r.url()));
+  const notes = "the wifi drops every evening\nrouter is behind the fridge\nmove the router to the hall\nআমি জানি না";
+  await write(page, notes);
+  await page.getByRole("button", { name: "Sort this for me (AI)" }).click();
+  await expect(page.getByRole("button", { name: /Download and sort/ })).toBeVisible();
+  expect(asked.filter((u) => u.includes("/sorter/"))).toEqual([]);
+  await page.getByRole("button", { name: /Download and sort/ }).click();
+  const type = (title: string) => page.getByLabel(`Type of “${title}”`);
+  await expect(type("The wifi drops every evening")).toHaveValue("problem", { timeout: 20_000 });
+  await expect(type("Router is behind the fridge")).toHaveValue("cause");
+  await expect(type("Move the router to the hall")).toHaveValue("fix");
+  await expect(page.getByText("1 line wasn't sorted: the on-device sorter only knows English.")).toBeVisible();
+  expect(asked.filter((u) => /^https?:/.test(u) && !u.startsWith("http://localhost"))).toEqual([]);
+
+  // No connection from here on: a fresh visit still opens, and still sorts.
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await page.waitForTimeout(500);
+  await context.setOffline(true);
+  await page.reload();
+  await write(page, notes);
+  await page.getByRole("button", { name: "Sort this for me (AI)" }).click();
+  await expect(type("Router is behind the fridge")).toHaveValue("cause", { timeout: 20_000 });
+
+  await page.getByRole("button", { name: "Change where notes are sorted" }).click();
+  await page.getByRole("button", { name: "Remove download" }).click();
+  await expect(page.getByRole("button", { name: /Download and sort/ })).toBeVisible();
+  expect(await page.evaluate(() => caches.keys())).not.toContainEqual(expect.stringMatching(/^sorter/));
+  await page.getByRole("button", { name: /Download and sort/ }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "The download didn't finish" })).toBeVisible();
 });
 
 test("dragging the paper saves once it settles, not on every move", async ({ page }) => {

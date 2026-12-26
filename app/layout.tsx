@@ -23,7 +23,7 @@ export const viewport: Viewport = { themeColor: "#0b335f", viewportFit: "cover" 
 
 /**
  * The only place outside this site the page may talk to is OpenRouter, and only when you press
- * an AI button. Next's static pages start with inline scripts, hence 'unsafe-inline'.
+ * an online AI button. The on-device sorter runs in its own worker, so nothing here has to allow it. Next's static pages start with inline scripts, hence 'unsafe-inline'.
  * Left out in development, where hot reloading needs more.
  */
 const CSP = [

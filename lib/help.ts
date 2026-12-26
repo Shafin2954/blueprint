@@ -243,10 +243,10 @@ export const HELP: HelpEntry[] = [
     keywords: "decide decision review outcome journal calibration track record look back",
   },
   {
-    id: "ai", group: "Tools", title: "AI, with your own key",
-    summary: "Two buttons, off until you add an OpenRouter key: “Sort this for me” and “What am I missing?”",
-    body: "“Sort this for me” (in Write) suggests what each line is and what it's about. It never changes your words, never overrides a type you picked or a line you indented, and nothing lands on the sheet until you press Add. “What am I missing?” (under Plot holes) reads the sheet and answers only with questions, which you can add as Question cards.\n\nYou need a key from openrouter.ai; put a small spending limit on it. Pressing a button sends the notes or the sheet's cards (not pictures) to OpenRouter and the model you chose. Nothing is ever sent on its own. The key is kept only until you close the tab.",
-    keywords: "ai artificial intelligence byok key openrouter model sort classify missing privacy gpt claude gemini",
+    id: "ai", group: "Tools", title: "AI, on your device or with your key",
+    summary: "Two buttons, off until you turn them on: “Sort this for me” and “What am I missing?”",
+    body: "“Sort this for me” (in Write) suggests what each line is and what it's about. It never changes your words, never overrides a type you picked or a line you indented, and nothing lands on the sheet until you press Add. “What am I missing?” (under Plot holes) reads the sheet and answers only with questions, which you can add as Question cards.\n\n“Sort this for me” can run on this device: one 38 MB download, then it is free, works offline, and your notes never leave the browser. It knows English only, is right about two times in three (it marks lines it isn't sure of), and leaves links to your indenting. Sorting online with your own key is more accurate and suggests links too.\n\nThe online parts need a key from openrouter.ai; put a small spending limit on it. Pressing an online button sends the notes or the sheet's cards (not pictures) to OpenRouter and the model you chose. Nothing is ever sent on its own. The key is kept only until you close the tab.",
+    keywords: "ai artificial intelligence offline on device local private download byok key openrouter model sort classify missing privacy gpt claude gemini",
   },
   {
     id: "backup", group: "Tools", title: "Back up everything",

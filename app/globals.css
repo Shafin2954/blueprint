@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* Not markup: the on-device sorter's model is 23 MB, and scanning it for class names stalls the build. */
+@source not "../public";
+@source not "../tools";
 
 /* Blueprint paper. The sheet is always blue: it's the medium, not a theme. */
 :root {

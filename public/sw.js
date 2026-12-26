@@ -50,6 +50,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
 
+  // The on-device sorter keeps its own copy of these big files.
+  if (/\/sorter\/(?!worker\.mjs)/.test(url.pathname)) return;
+
   const put = (res) => {
     if (res.ok) {
       const copy = res.clone();

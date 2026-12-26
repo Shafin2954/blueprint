@@ -6,7 +6,9 @@ import { NOTE_WORDS, parseNotes } from "@/lib/notes";
 import { applyNotes } from "@/lib/applyNotes";
 import { applySort, recall, remember, type Remembered, type SortedItem } from "@/lib/aiSort";
 import { sortNotes, useHasKey } from "@/lib/ai";
+import { sortOnDevice, useSorter } from "@/lib/sorter";
 import { AiSetup } from "./AiSetup";
+import { SortSetup } from "./SortSetup";
 import { CAUSAL, KIND_META, STRENGTH, type Kind } from "@/lib/types";
 import { KindOptions } from "./KindOptions";
 import { Symbol } from "./NodeCard";
@@ -64,20 +66,30 @@ export function Write({ onClose, initial }: { onClose: () => void; initial?: str
     [parsed, sorted, lines],
   );
   const hasKey = useHasKey();
+  const onDevice = useSorter().chosen;
+  const via = onDevice ? "device" : hasKey ? "online" : null;
   const [setup, setSetup] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [skipped, setSkipped] = useState(0);
   const asking = useRef<AbortController | null>(null);
   useEffect(() => () => asking.current?.abort(), []);
 
-  const sort = async () => {
+  const sort = async (how: "device" | "online") => {
+    setSetup(false);
     const sent = parsed.map((it) => lines[it.line].trim());
     const ctl = new AbortController();
     asking.current = ctl;
     setBusy(true);
     setError("");
+    setSkipped(0);
     try {
-      setSorted(remember(await sortNotes(parsed, text, ctl.signal), sent));
+      if (how === "device") {
+        const out = await sortOnDevice(parsed);
+        if (ctl.signal.aborted) return;
+        setSorted(remember(out.sorted, sent));
+        setSkipped(out.skipped);
+      } else setSorted(remember(await sortNotes(parsed, text, ctl.signal), sent));
     } catch (e) {
       if (!ctl.signal.aborted) setError((e as Error).message);
     } finally {
@@ -217,20 +229,26 @@ export function Write({ onClose, initial }: { onClose: () => void; initial?: str
             <div className="mb-1 flex flex-wrap items-center gap-2">
               <span className="bp-label">What it becomes</span>
               <span className="ml-auto flex gap-1">
-                {sorted && <button onClick={() => setSorted(null)} className="bp-tool px-2 py-0.5 text-[11px]">Undo AI sort</button>}
+                {sorted && <button onClick={() => { setSorted(null); setSkipped(0); }} className="bp-tool px-2 py-0.5 text-[11px]">Undo AI sort</button>}
+                {via && (
+                  <button onClick={() => setSetup((v) => !v)} aria-expanded={setup} aria-label="Change where notes are sorted" className="bp-tool px-2 py-0.5 text-[11px]">
+                    {via === "device" ? "On this device" : "Online"} ▾
+                  </button>
+                )}
                 <button
                   disabled={busy || !newCards}
-                  onClick={() => (hasKey ? void sort() : setSetup((v) => !v))}
-                  aria-expanded={hasKey ? undefined : setup}
+                  onClick={() => (via ? void sort(via) : setSetup((v) => !v))}
+                  aria-expanded={via ? undefined : setup}
                   className="bp-btn px-2 py-0.5 text-[11px] disabled:opacity-40"
-                  title="Suggest a type and links for each line, with your own OpenRouter key. Sends only these notes; your words are never changed."
+                  title="Suggest what each line is: on this device, or online with your own key. Your words are never changed."
                 >
                   {busy ? "Sorting…" : sorted ? "Sort again" : "Sort this for me (AI)"}
                 </button>
               </span>
             </div>
-            {setup && !hasKey && <AiSetup sends="the notes in this box" onDone={() => { setSetup(false); void sort(); }} />}
-            {error && <p role="alert" className="mb-1 text-[11px] text-[var(--warn)]">{error} {hasKey && <AiSetup.Forget />}</p>}
+            {setup && <SortSetup onDone={(how) => void sort(how)} />}
+            {error && <p role="alert" className="mb-1 text-[11px] text-[var(--warn)]">{error} {via === "online" && <AiSetup.Forget />}</p>}
+            {skipped > 0 && <p className="mb-1 text-[11px] text-[var(--ink-dim)]">{skipped === 1 ? "1 line wasn't" : `${skipped} lines weren't`} sorted: the on-device sorter only knows English.</p>}
             <ul aria-label="Preview">{items.map(row)}</ul>
           </div>
         )}
