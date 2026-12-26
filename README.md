@@ -12,7 +12,7 @@ SPARK ─► GOAL ─► MILESTONE ─► STEP (todo → doing → done)
      SNIPPET / RISK feed in as raw material and counter-moves
 ```
 
-A place for your own brain to play. It works fully offline and nothing leaves your browser. Optional AI, with your own key, can sort your notes and ask what you're missing; it never writes your thoughts for you. Use it to unravel an idea, work through a big question ("does God exist?"), solve a mystery from the clues you've found, or plan a project.
+A place for your own brain to play. It works fully offline and nothing leaves your browser. Optional AI can sort your notes, on your device or with your own key, and ask what you're missing; it never writes your thoughts for you. Use it to unravel an idea, work through a big question ("does God exist?"), solve a mystery from the clues you've found, or plan a project.
 
 ## What it does
 
@@ -75,7 +75,14 @@ Press **?** (or the ? button) for a searchable guide to every card, link, plot-h
 
 **Share with AI** turns the board into a Markdown file: every card with its confidence and source, every link, how the weights add up, and the flags already raised, with a consistency-check request on top. Copy it or download the `.md`, then paste it into any assistant for a second opinion on whether your thinking holds together. Images aren't included.
 
-## AI, with your own key (optional)
+## AI (optional)
+
+Off until you turn it on. "Sort this for me" in Write can run in two places:
+
+- **On this device:** one 38 MB download, then free, private and offline. It names each line and marks the ones it isn't sure about. English only, right about two times in three, and it doesn't work out links; those come from your indenting. How it was made: [tools/sorter](tools/sorter/README.md).
+- **Online, with your own key:** more accurate, and suggests links too.
+
+### With your own key
 
 Off until you add an [OpenRouter](https://openrouter.ai) key. Then:
 
@@ -107,7 +114,7 @@ npm run build    # static site in ./out
 
 ## Deploy
 
-It's a fully static site (no server, no API keys), so any static host works.
+It's a fully static site (no server; the only key is one you may add yourself), so any static host works.
 
 **GitHub Pages:** push to a **public** repo's `main` branch, then in *Settings → Pages* set **Source: GitHub Actions**. The included workflow (`.github/workflows/pages.yml`) tests, builds with the right base path, and publishes to `https://<user>.github.io/<repo>/` on every push.
 

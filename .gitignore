@@ -46,3 +46,7 @@ next-env.d.ts
 # browser tests
 /test-results
 /playwright-report
+
+# copied in before each build (tools/sorter/prepare.mjs)
+/public/sorter/runtime.*
+/public/sorter/files.json

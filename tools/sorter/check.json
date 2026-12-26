@@ -1,0 +1,17 @@
+{"A":[
+[["I keep sleeping at 3am","problem"],["phone in bed every night","cause"],["also I drink tea at 10pm","cause"],["charge phone in the kitchen","fix|step"],["felt awful in class on tuesday","evidence|thought|problem"]],
+[["Should I learn Rust or Go","question"],["Go","claim"],["  simple, quick to be useful","evidence"],["Rust","claim"],["  steep learning curve","evidence"],["  the job I want asks for it","evidence"]],
+[["users leave after signup","problem"],["signup asks for 9 fields","cause|evidence"],["nobody sees the demo","cause"],["70% drop at step 2 in analytics","evidence"],["cut the form to email only","fix|step"]],
+[["get into a good university","goal"],["need a better math score","goal|step|milestone|claim|thought"],["practice one past paper every friday","step"],["might run out of time with club work","risk"]],
+[["The landlord is lying about the mold","claim"],["he painted over the wall the day before I visited","evidence"],["neighbor said hers has mold too","evidence"],["he says it is just dust","evidence"]],
+[["app is laggy","problem"],["  rerenders everything on each key press","cause"],["    state lives at the top","cause|root"],["  memoize the list","fix"],["an app that names your thoughts for you","spark"]],
+[["we lost the match","problem|evidence|thought"],["defence was too high","cause"],["coach assumed they would not press","assumption|cause"],["work on the back line in training","fix|step"]],
+[["am I actually burned out?","question"],["I sleep 9 hours and wake up tired","evidence"],["still enjoy drawing though","evidence"],["so probably just bored of this project","conclusion|claim"]]],
+"B":[
+[["my essays always come back with low marks","problem"],["I start writing without a plan","cause"],["never leave time to reread","cause"],["outline first, then write","fix|step"],["ask Nadia to read the draft","fix|step"]],
+[["buy a used bike or keep taking the bus","question"],["bike","claim"],["  pays for itself in four months","evidence"],["  no safe place to lock it","evidence"],["bus","claim"],["  always late when it rains","evidence"]],
+[["save enough for a laptop by june","goal"],["put aside 2000 every week","step"],["sell the old phone","step"],["fees could go up again next term","risk"]],
+[["the wifi drops every evening","problem"],["whole building streams at 8","cause"],["router is behind the fridge","cause"],["it was fine at 6am today","evidence"],["move the router to the hall","fix|step"]],
+[["I think the new teacher favours the front row","claim"],["she called on them 9 times yesterday","evidence"],["she did help Rafi after class","evidence"],["what about the back row in her other classes?","question"]],
+[["a map of quiet places to study in the city","spark"],["people would add places themselves","assumption|claim|spark"],["ask ten classmates if they'd use it","step"],["could end up full of spam","risk"]],
+[["grandma's birthday soon","thought"],["she kept that blue scarf for years","evidence|thought"],["learn her soup recipe before summer","goal|step"]]]}
